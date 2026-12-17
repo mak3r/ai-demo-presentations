@@ -94,7 +94,9 @@ def build_messages(body: dict) -> list[dict]:
     history = [m for m in body.get("history", [])[-6:]
                if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str) and m["content"]]
     here = body.get("current") or {}
-    q = f"(The presenter is on slide [[{here.get('id')}]] \"{here.get('title', '')}\".)\n\n{body.get('question', '').strip()}"
+    on_screen = f"\nWhat that slide shows right now:\n{here['text'][:4000]}\n" if here.get("text") else ""
+    q = (f"(The presenter is on slide [[{here.get('id')}]] \"{here.get('title', '')}\". The question is probably "
+         f"about it.){on_screen}\n\nQuestion: {body.get('question', '').strip()}")
     return history + [{"role": "user", "content": q}]
 
 

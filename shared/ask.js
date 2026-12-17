@@ -13,11 +13,14 @@
  *   link(id) (optional) URL for an [[id]] that is not in this deck
  */
 (function () {
-  const STOP = new Set("a an and are as at be but by can do does for from how i if in into is it its me my of on or our so that the their them then there these this to was we what when where which who why will with would you your there's it's seem seems".split(" "));
+  const STOP = new Set("a an and are as at be but by can do does for from how i if in into is it its me my of on or our so that the their them then there these this to was we what when where which who why will with would you your there's it's seem seems mean means meaning explain tell about please".split(" "));
   const stem = w => w.replace(/(ing|ed|es|s)$/, "").replace(/(.)\1$/, "$1");
   const words = s => (s || "").toLowerCase().replace(/[^a-z0-9.+#-]+/g, " ").split(" ").filter(w => w && !STOP.has(w)).map(stem);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const short = t => { t = t.replace(/:.*$/, ""); return t.length > 42 ? t.slice(0, 40) + "…" : t; };
+  // Text labels of an SVG diagram, one per <text>, so the model and search can see what the picture says.
+  const svgText = html => { const d = document.createElement("div"); d.innerHTML = html || "";
+    return [...d.querySelectorAll("text")].map(t => t.textContent.trim()).filter(Boolean).join(" · "); };
   const plain = html => { const d = document.createElement("div"); d.innerHTML = html || ""; return d.textContent.replace(/\s+/g, " ").trim(); };
 
   let cfg, index = [], live = null, history = [], busy = false;
@@ -25,7 +28,7 @@
   // ------------------------------------------------------------ search
   function buildIndex() {
     const docs = [];
-    cfg.slides().forEach(s => docs.push({ kind: "slide", id: s.id, title: s.title, t: words(s.title + " " + s.id), b: words(s.text) }));
+    cfg.slides().forEach(s => docs.push({ kind: "slide", id: s.id, title: s.title, text: s.text, t: words(s.title + " " + s.id), b: words(s.text) }));
     (cfg.faq || []).forEach((f, i) => docs.push({ kind: "faq", id: "faq" + i, title: f.q, f, t: words(f.q + " " + (f.keys || "")), b: words(f.a) }));
     const df = {};
     docs.forEach(d => new Set([...d.t, ...d.b]).forEach(w => df[w] = (df[w] || 0) + 1));
@@ -33,11 +36,15 @@
     index = docs;
   }
   function search(q) {
-    const qs = [...new Set(words(q))];
+    const here = cfg.current().id, qs = [...new Set(words(q))];
     return index.map(d => {
-      let sc = 0;
-      qs.forEach(w => { const i = d.idf(w); if (d.t.includes(w)) sc += 3 * i; const n = d.b.filter(x => x === w).length; if (n) sc += i * Math.min(3, 1 + Math.log(n)); });
-      return { d, sc: sc / Math.sqrt(1 + qs.length) };
+      let sc = 0, hit = 0;
+      qs.forEach(w => { const i = d.idf(w), inT = d.t.includes(w), n = d.b.filter(x => x === w).length;
+        if (inT) sc += 3 * i; if (n) sc += i * Math.min(3, 1 + Math.log(n)); if (inT || n) hit++; });
+      const cov = qs.length ? hit / qs.length : 0;              // share of the question's words this doc contains
+      sc = sc / Math.sqrt(1 + qs.length) * cov * cov;
+      if (sc && d.kind === "slide" && d.id === here) sc *= 1.6;  // the slide on screen is the likely subject
+      return { d, sc, cov };
     }).filter(r => r.sc > 0).sort((a, b) => b.sc - a.sc);
   }
 
@@ -153,14 +160,25 @@
       return;
     }
     if (!useLive) {
-      const bestFaq = hits.find(h => h.d.kind === "faq");
-      if (bestFaq && bestFaq.sc >= 0.6 * top.sc) t.insertAdjacentHTML("beforeend", showFaq(bestFaq.d.f) + related(hits, bestFaq.d.f));
+      const bestFaq = hits.find(h => h.d.kind === "faq"), bestSlide = hits.find(h => h.d.kind === "slide");
+      const quote = bestSlide && excerpt(bestSlide.d, q);
+      if (bestFaq && bestFaq.cov >= 0.5 && bestFaq.sc >= 0.8 * top.sc) t.insertAdjacentHTML("beforeend", showFaq(bestFaq.d.f) + related(hits, bestFaq.d.f));
+      else if (quote) t.insertAdjacentHTML("beforeend", `<div class="ask-a faq"><p>No prepared answer for that one. What ${inline(`[[${bestSlide.d.id}]]`)} says:</p>${quote}</div>${related(hits.filter(h => h !== bestSlide))}`);
       else if (top) t.insertAdjacentHTML("beforeend", `<div class="ask-a faq"><p>No prepared answer for that one. The closest slides and questions:</p></div>${related(hits)}`);
       else t.insertAdjacentHTML("beforeend", `<div class="ask-a err"><p>Nothing in this deck matches. Try a single term, e.g. “batching” or “p95”.</p></div>`);
       if (!live) t.insertAdjacentHTML("beforeend", `<div class="ask-src">offline mode · clone the repo and run <code>make serve</code> for live answers</div>`);
       return;
     }
     await liveAnswer(q, hits, t);
+  }
+
+  // The sentences of a slide that share the most words with the question.
+  function excerpt(d, q) {
+    const qs = new Set(words(q));
+    const sents = (d.text || "").split(/\n|(?<=[.!?])\s+(?=[A-Z“"(])/).map(x => x.trim()).filter(x => x.length > 12);
+    const best = sents.map((x, i) => ({ x, i, n: words(x).filter(w => qs.has(w)).length })).filter(o => o.n > 0)
+      .sort((a, b) => b.n - a.n || a.i - b.i).slice(0, 2).sort((a, b) => a.i - b.i);
+    return best.length ? `<ul>${best.map(o => `<li>${inline(o.x)}</li>`).join("")}</ul>` : "";
   }
 
   async function liveAnswer(q, hits, t) {
@@ -174,7 +192,7 @@
       const focus = [...new Set([cfg.current().id, ...hits.slice(0, 8).map(h => h.d.id)])];
       const res = await fetch("/api/ask", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q, history, current: cfg.current(), focus, context: context() }),
+        body: JSON.stringify({ question: q, history, current: { ...cfg.current(), text: (cfg.slides().find(s => s.id === cfg.current().id) || {}).text || "" }, focus, context: context() }),
       });
       if (!res.ok) throw new Error(`helper answered ${res.status}`);
       const rd = res.body.getReader(), dec = new TextDecoder(); let buf = "";
@@ -230,6 +248,6 @@
       const pre = new URLSearchParams(location.search).get("ask");
       probe().then(() => { if (pre) { open(); ask(pre); } });
     },
-    plain,
+    plain, svgText,
   };
 })();

@@ -23,6 +23,16 @@ window.FAQ = [
 **Is optimizing them the point?** Mostly yes, with one refinement: the goal is the **lowest cost per request that still meets a latency target** (e.g. p95 ≤ 10 ms), not the biggest batch or the most throughput. Tune the server-side settings to the traffic you actually get, then add GPUs or replicas for the rest. The standard tool is **Triton Model Analyzer**, which sweeps these settings with perf_analyzer and reports the best config for a latency budget.`,
   },
   {
+    q: "What does '1000 class scores' mean? What does ResNet-50 output?",
+    keys: "1000 class classes scores output logits softmax probabilities imagenet label prediction classify classifier",
+    slides: ["resnet"],
+    a: `ResNet-50 was trained on **ImageNet**, a dataset with **1000 categories** ("classes"): golden retriever, tabby cat, school bus, espresso … For every image it returns **1000 numbers, one per class**: how strongly the image matches each category.
+
+The highest score is the prediction. Apply *softmax* to turn the scores into probabilities that add up to 1 (e.g. "golden retriever 0.91, Labrador 0.05, …"). Most apps keep only the top 1 or top 5.
+
+For serving this means the output is tiny: 1000 floats ≈ 4 KB per image, versus ≈ 600 KB of input pixels (224 × 224 × 3 floats). The work is all in the GPU math in between. See [[resnet]].`,
+  },
+  {
     q: "Why didn't batching give 4× the throughput with 4 clients?",
     keys: "4x four times speedup gain only 1.7 expected why batching not faster",
     slides: ["sync", "chain", "batching"],

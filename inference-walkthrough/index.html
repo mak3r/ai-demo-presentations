@@ -368,7 +368,7 @@ Ask.init({
   deck: "AI inference live walkthrough: four clients share one GPU (Act 1, time-sliced Triton servers) vs one Triton server with dynamic batching (Act 2)",
   slides: () => STEPS.map((s, i) => ({ id: "s" + i, title: s.title,
     text: [`Step ${i + 1} (${s.act}).`, s.lede, "What we expect: " + txt(s.expected), "What happened: " + txt(s.observed), "Why: " + txt(s.why),
-           "Next step: " + txt(s.next), s.notes && "Presenter notes: " + txt(s.notes)].filter(Boolean).join("\n") })),
+           "Next step: " + txt(s.next), s.notes && "Presenter notes: " + txt(s.notes), "Diagram labels: " + Ask.svgText(s.scene())].filter(Boolean).join("\n") })),
   faq: window.FAQ || [],
   data: window.DATA,
   go: id => { const i = +String(id).replace(/^s/, ""); if (i >= 0 && i < STEPS.length) { idx = i; render(); } },

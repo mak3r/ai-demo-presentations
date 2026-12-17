@@ -527,7 +527,7 @@ Ask.init({
   slides: () => S.map(s => ({ id: s.id, title: s.title,
     text: [s.lede, s.what && "What it is: " + Ask.plain(s.what), s.demo && "In our demo: " + Ask.plain(typeof s.demo === "function" ? s.demo() : s.demo),
            s.watch && "Watch out: " + Ask.plain(s.watch), s.notes && "Presenter notes: " + Ask.plain(s.notes),
-           s.links && "Connects to: " + s.links.join(", ")].filter(Boolean).join("\n") })),
+           s.links && "Connects to: " + s.links.join(", "), s.visual && "Diagram labels: " + Ask.svgText(s.visual())].filter(Boolean).join("\n") })),
   faq: window.FAQ || [],
   data: window.DATA,
   go: id => { if (id in BY) { idx = BY[id]; render(); } },
