@@ -46,7 +46,8 @@ load_env_file(HERE / "ask.env")
 
 PROVIDER = os.environ.get("ASK_PROVIDER", "anthropic").lower()
 MODEL = os.environ.get("ASK_MODEL") or ("claude-opus-5-5" if PROVIDER == "anthropic" else "")
-EFFORT = os.environ.get("ASK_EFFORT", "medium")            # Claude only: low|medium|high|xhigh|max
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+EFFORT = os.environ.get("ASK_EFFORT", "medium")            # Claude only; the default, the page can pick per question
 CONTEXT_MODE = os.environ.get("ASK_CONTEXT") or ("full" if PROVIDER == "anthropic" else "focused")
 OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "http://localhost:11434/v1").rstrip("/")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
@@ -101,7 +102,7 @@ def build_messages(body: dict) -> list[dict]:
 
 
 # ---------------------------------------------------------------- providers
-def ask_anthropic(system: str, messages: list[dict]):
+def ask_anthropic(system: str, messages: list[dict], effort: str = EFFORT):
     import anthropic  # imported here so the OpenAI-compatible path needs no extra packages
 
     client = anthropic.Anthropic()  # ANTHROPIC_API_KEY, or an `ant auth login` profile
@@ -110,7 +111,7 @@ def ask_anthropic(system: str, messages: list[dict]):
         max_tokens=64000,
         system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=messages,
-        output_config={"effort": EFFORT},
+        output_config={"effort": effort},
     )
     if FALLBACKS:
         kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
@@ -147,7 +148,7 @@ def ask_anthropic(system: str, messages: list[dict]):
     elif final.stop_reason == "max_tokens":
         yield {"t": "\n\n_(answer cut off)_"}
     u = final.usage
-    yield {"done": True, "model": final.model,
+    yield {"done": True, "model": final.model, "effort": effort,
            "usage": {"input": u.input_tokens, "output": u.output_tokens,
                      "cache_read": u.cache_read_input_tokens or 0, "cache_write": u.cache_creation_input_tokens or 0}}
 
@@ -229,7 +230,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/ask/health"):
             return self.json(200, {"ok": True, "provider": PROVIDER, "model": MODEL or "(unset)",
-                                   "context": CONTEXT_MODE})
+                                   "context": CONTEXT_MODE,
+                                   "effort": EFFORT if PROVIDER == "anthropic" else None, "efforts": EFFORTS})
         return super().do_GET()
 
     def do_POST(self):
@@ -251,7 +253,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         try:
-            for event in gen(system, messages):
+            effort = body.get("effort") if body.get("effort") in EFFORTS else EFFORT
+            events = gen(system, messages, effort) if PROVIDER == "anthropic" else gen(system, messages)
+            for event in events:
                 self.wfile.write((json.dumps(event) + "\n").encode())
                 self.wfile.flush()
         except ImportError:

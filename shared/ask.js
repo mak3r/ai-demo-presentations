@@ -93,20 +93,20 @@
   }
 
   // ------------------------------------------------------------ UI
-  let $panel, $out, $q, $send, $mode, $live;
+  let $panel, $out, $q, $send, $mode, $live, $eff;
   function ui() {
     const fab = document.createElement("button");
     fab.className = "ask-fab"; fab.textContent = "Ask a question ( / )"; fab.onclick = () => open();
     $panel = document.createElement("section");
     $panel.className = "ask";
     $panel.innerHTML = `<div class="ask-head"><b>Ask</b><span class="ask-mode">offline · slides + FAQ</span>
-        <label class="sp" hidden><input type="checkbox" checked> live answer</label><button class="ask-x" title="Clear" data-clear>⟲</button><button class="ask-x" title="Close (Esc)" data-close>×</button></div>
+        <label class="sp" hidden><input type="checkbox" checked> live answer</label><label class="ask-eff" hidden title="How hard the model thinks: low = fast (presenting), higher = more thorough (learning)">effort <select></select></label><button class="ask-x" title="Clear" data-clear>⟲</button><button class="ask-x" title="Close (Esc)" data-close>×</button></div>
       <div class="ask-form"><textarea rows="1" placeholder="A term or a question, e.g. “what is the knee?”"></textarea><button>Ask</button></div>
       <div class="ask-out"></div>
       <div class="ask-tip">Enter to ask · Shift+Enter new line · Esc close</div>`;
     document.body.append(fab, $panel);
     $out = $panel.querySelector(".ask-out"); $q = $panel.querySelector("textarea"); $send = $panel.querySelector(".ask-form button");
-    $mode = $panel.querySelector(".ask-mode"); $live = $panel.querySelector("label");
+    $mode = $panel.querySelector(".ask-mode"); $live = $panel.querySelector("label.sp"); $eff = $panel.querySelector(".ask-eff");
     $panel.querySelector("[data-close]").onclick = close;
     $panel.querySelector("[data-clear]").onclick = () => { history = []; $out.innerHTML = ""; $q.focus(); };
     $send.onclick = () => ask($q.value);
@@ -192,7 +192,7 @@
       const focus = [...new Set([cfg.current().id, ...hits.slice(0, 8).map(h => h.d.id)])];
       const res = await fetch("/api/ask", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q, history, current: { ...cfg.current(), text: (cfg.slides().find(s => s.id === cfg.current().id) || {}).text || "" }, focus, context: context() }),
+        body: JSON.stringify({ question: q, history, current: { ...cfg.current(), text: (cfg.slides().find(s => s.id === cfg.current().id) || {}).text || "" }, focus, context: context(), effort: $eff.hidden ? undefined : $eff.querySelector("select").value }),
       });
       if (!res.ok) throw new Error(`helper answered ${res.status}`);
       const rd = res.body.getReader(), dec = new TextDecoder(); let buf = "";
@@ -215,7 +215,7 @@
     }
     if (meta) {
       const u = meta.usage, cache = u && u.cache_read ? ` · ${u.cache_read.toLocaleString()} tokens from cache` : "";
-      $src.textContent = `live · ${meta.model}${cache}`;
+      $src.textContent = `live · ${meta.model}${meta.effort ? " · effort " + meta.effort : ""}${cache}`;
       history.push({ role: "user", content: q }, { role: "assistant", content: acc });
       history = history.slice(-6);
     }
@@ -238,6 +238,13 @@
       if (!r.ok) return;
       live = await r.json();
       $mode.textContent = `live · ${live.model}`; $mode.classList.add("live"); $live.hidden = false;
+      if (live.effort) {                                     // Claude: effort per question, remembered in this browser
+        const sel = $eff.querySelector("select"), saved = localStorage.getItem("askEffort");
+        sel.innerHTML = live.efforts.map(e => `<option>${e}</option>`).join("");
+        sel.value = live.efforts.includes(saved) ? saved : live.effort;
+        sel.onchange = () => localStorage.setItem("askEffort", sel.value);
+        $eff.hidden = false;
+      }
     } catch (_) { /* static hosting: offline only */ }
   }
 

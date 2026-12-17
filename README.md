@@ -24,7 +24,7 @@ make serve                     # Claude (default); then open http://localhost:87
 
 ### Claude
 
-Sign in once with `ant auth login` (Anthropic CLI: `brew install anthropics/tap/ant`), or set `ANTHROPIC_API_KEY` in `ask.env`. The default model is `claude-opus-5-5` at effort `medium`. Set `ASK_EFFORT=low` for faster answers on stage. The deck context is prompt-cached, so follow-up questions within a few minutes cost far less. The helper also opts into the API's server-side refusal fallback (`ASK_FALLBACKS=0` turns it off).
+Sign in once with `ant auth login` (Anthropic CLI: `brew install anthropics/tap/ant`), or set `ANTHROPIC_API_KEY` in `ask.env`. The default model is `claude-opus-5-5`. The **effort** menu in the Ask box sets how hard the model thinks, per question and with no restart: `low` for quick answers on stage, `medium` or `high` when you're studying. The browser remembers your choice, and `ASK_EFFORT` in `ask.env` sets the default. Each effort level keeps its own prompt cache, so the first question after a switch costs a little more. The deck context is prompt-cached, so follow-up questions within a few minutes cost far less. The helper also opts into the API's server-side refusal fallback (`ASK_FALLBACKS=0` turns it off).
 
 ### Your own model: Ollama, vLLM, LM Studio, NIM …
 

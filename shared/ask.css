@@ -10,6 +10,7 @@
 .ask-mode { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--pine-3); color: var(--muted); }
 .ask-mode.live { color: var(--pine); background: var(--jungle); border-color: var(--jungle); }
 .ask-head label[hidden] { display: none; }
+.ask-eff select { font-family: var(--mono); font-size: 11px; background: var(--pine-2); color: var(--fog); border: 1px solid var(--pine-3); border-radius: 6px; padding: 1px 4px; }
 .ask-head label { font-size: 12px; color: var(--muted); display: flex; gap: 4px; align-items: center; cursor: pointer; }
 .ask-head .sp { margin-left: auto; }
 .ask-x { background: transparent; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
