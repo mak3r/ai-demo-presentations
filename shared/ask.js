@@ -157,7 +157,7 @@
       if (bestFaq && bestFaq.sc >= 0.6 * top.sc) t.insertAdjacentHTML("beforeend", showFaq(bestFaq.d.f) + related(hits, bestFaq.d.f));
       else if (top) t.insertAdjacentHTML("beforeend", `<div class="ask-a faq"><p>No prepared answer for that one. The closest slides and questions:</p></div>${related(hits)}`);
       else t.insertAdjacentHTML("beforeend", `<div class="ask-a err"><p>Nothing in this deck matches. Try a single term, e.g. “batching” or “p95”.</p></div>`);
-      if (!live) t.insertAdjacentHTML("beforeend", `<div class="ask-src">offline mode · run <code>make serve</code> in presentations/ for live answers</div>`);
+      if (!live) t.insertAdjacentHTML("beforeend", `<div class="ask-src">offline mode · clone the repo and run <code>make serve</code> for live answers</div>`);
       return;
     }
     await liveAnswer(q, hits, t);
