@@ -117,15 +117,15 @@ Our clearest example: Act 2 on the CUDA provider had a fine median (5.7 ms) but 
   },
   {
     q: "Where are these settings in the demo repo?",
-    keys: "where repo file config.pbtxt model-config yaml lib.sh settings configured demo-triton",
+    keys: "where repo file config.pbtxt model-config yaml lib.sh settings configured ai-demo-triton",
     slides: ["batching", "tritontrt"],
-    a: `In **demo-triton**:
+    a: `In **ai-demo-triton**:
 
 - \`manifests/model-config.yaml\` — the model's \`config.pbtxt\`: \`max_batch_size\`, the TensorRT accelerator and its shape profile (1 / 4 / 8).
 - \`scripts/lib.sh\` → \`model_config\` / \`set_batching\` — builds the batching variants and reloads them **live** through Triton's API.
 - \`config.env\` — \`MAX_BATCH_SIZE\`, \`GOOD_DELAY_US\`, \`GOOD_PREFERRED\`, \`ACCEL\`, sweep range.
 
-Time-slicing lives in **demo-gpu-operator** (the device plugin's sharing config).`,
+Time-slicing lives in **ai-demo-gpu-operator** (the device plugin's sharing config).`,
   },
   {
     q: "How does this change for LLMs?",

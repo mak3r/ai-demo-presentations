@@ -445,7 +445,7 @@ add({ id: "howmany", layer: "srv", title: "How many Triton servers on one GPU?",
 add({ id: "timeslice", layer: "share", title: "Time-slicing", lede: "A Kubernetes device-plugin setting that lets several pods share one GPU by taking turns.", visual: () => V.timeslice(),
   what: "The GPU Operator's device plugin advertises one physical GPU as N schedulable nvidia.com/gpu. The GPU then switches between processes. No memory isolation, no extra compute.",
   demo: () => { const a = row("aws", "act1", "A"), b = row("aws", "act1", "B"); return a && b ? `L4: 4 time-sliced servers → ${fmt(b.total_img_s)} img/s vs ${fmt(a.total_img_s)} for one; each client ${fmt(b.p50_ms / a.p50_ms, 1)}× slower.` : ""; },
-  links: ["howmany", "dcgm", "utilization", "batching"], watch: "Good for many light, bursty workloads (notebooks, dev). Bad for throughput: it shares time, not width.", notes: "Lesson 5 in demo-gpu-operator covers time-slicing vs MPS vs MIG." });
+  links: ["howmany", "dcgm", "utilization", "batching"], watch: "Good for many light, bursty workloads (notebooks, dev). Bad for throughput: it shares time, not width.", notes: "Lesson 5 in ai-demo-gpu-operator covers time-slicing vs MPS vs MIG." });
 add({ id: "dcgm", layer: "share", title: "DCGM GPU util", lede: "NVIDIA's Data Center GPU Manager metric DCGM_FI_DEV_GPU_UTIL: the fraction of time any kernel was running.", visual: () => V.dcgm(),
   what: "DCGM exports GPU health and usage to Prometheus (via the GPU Operator's DCGM exporter). GPU_UTIL is sampled and averaged — it counts time, not how much of the GPU was used.",
   demo: () => { const a = row("aws", "act1", "A"), b = row("aws", "act1", "B"); return a && b ? `L4: util ${fmt(a.gpu_util_pct)}% → ${fmt(b.gpu_util_pct)}% while throughput went ${fmt(a.total_img_s)} → ${fmt(b.total_img_s)} img/s.` : ""; },
@@ -471,7 +471,7 @@ add({ id: "p95", layer: "meas", title: "p95 latency", lede: "95% of requests fin
 add({ id: "utilization", layer: "meas", title: "Utilization", lede: "A family of “how busy” numbers — time, width, memory. None of them is efficiency.", visual: () => V.utilization(),
   what: "Utilization describes how much of a resource is in use. Efficiency is useful work per resource. They can move in opposite directions.",
   demo: "L4, Act 1: utilization fell (71% → 55%) while throughput rose (388 → 500 img/s). Laptop: it rose.",
-  links: ["dcgm", "throughput", "timeslice", "gpu"], watch: "Don't right-size or chargeback GPUs on util alone. Combine with throughput and memory.", notes: "Ties back to lesson 4 in demo-gpu-operator: util ≠ efficiency." });
+  links: ["dcgm", "throughput", "timeslice", "gpu"], watch: "Don't right-size or chargeback GPUs on util alone. Combine with throughput and memory.", notes: "Ties back to lesson 4 in ai-demo-gpu-operator: util ≠ efficiency." });
 add({ id: "knee", layer: "meas", title: "The knee", lede: "The point on the throughput–latency curve where adding load stops adding throughput.", visual: () => V.knee(),
   what: "Below the knee, more concurrency → more throughput at little latency cost. Above it, the GPU is full and requests only queue (Little's Law: latency rises with load).",
   demo: "Knee ≈ 10–13 in flight on the L4 (1,263 img/s), ≈ 7–10 on the RTX 4060 (779 img/s). Without batching both flatten at ~510 img/s from 4 in flight.",

@@ -1,6 +1,6 @@
 # AI inference decks
 
-Click-through decks that go with the demo repos (demo-gpu-operator, demo-triton).
+Click-through decks that go with the demo repos (ai-demo-gpu-operator, ai-demo-triton).
 
 | Deck | What it is |
 |---|---|
@@ -54,4 +54,4 @@ brand/font/SUSE monospace font/SUSEMono-{Regular,SemiBold}.otf
 - The helper listens on `127.0.0.1` only. It serves this folder plus the brand kit at `/brand/`, and refuses dotfiles, `*.py`, `*.env` and requests from other origins.
 - `?ask=<question>` in a deck's URL opens the box and asks. Handy for links in lesson notes.
 - To add the box to another deck: load `shared/ask.css` and `shared/ask.js`, then call `Ask.init({ deck, slides, faq, data, go, current })`. See the comment at the top of `shared/ask.js`.
-- Numbers come from `inference-walkthrough/data.js`; rebuild it with `python3 inference-walkthrough/build-data.py` after new demo runs. It expects the demo repos (demo-gpu-operator, demo-triton) cloned next to this one.
+- Numbers come from `inference-walkthrough/data.js`; rebuild it with `python3 inference-walkthrough/build-data.py` after new demo runs. It expects the demo repos (ai-demo-gpu-operator, ai-demo-triton) cloned next to this one.

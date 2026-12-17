@@ -326,7 +326,7 @@ const STEPS = [
     observed: () => { const b = A1("B"), on = A2("on"); return (b && on) ? `Act 1 → Act 2: throughput ${x(ratio(b.total_img_s, on.total_img_s), on.total_img_s > b.total_img_s)}, memory ${x(ratio(b.fb_used_mib, on.fb_used_mib), on.fb_used_mib < b.fb_used_mib)}.` : pending("make act1 + make act2"); },
     why: "Every layer has defaults that matter: time-slicing, config auto-complete, the backend's autotuner. Measure, then read the live config.",
     next: "Next in the series: Ollama and vLLM — continuous batching for LLMs, where the “batch” changes every token.",
-    notes: "Close with the series roadmap. Everything shown is reproducible: make act1 (demo-gpu-operator), make act2 and make sweep (demo-triton)."
+    notes: "Close with the series roadmap. Everything shown is reproducible: make act1 (ai-demo-gpu-operator), make act2 and make sweep (ai-demo-triton)."
   },
 ];
 

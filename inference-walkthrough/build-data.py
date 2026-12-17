@@ -3,17 +3,17 @@
 
 Run after any `make act1`, `make act2` or `make sweep`:
     python3 build-data.py
-Reads ../../demo-gpu-operator/results and ../../demo-triton/results (CSV files only).
+Reads ../../ai-demo-gpu-operator/results and ../../ai-demo-triton/results (CSV files only).
 """
 import csv, json, os, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 SOURCES = {
-    "act1": os.path.join(ROOT, "demo-gpu-operator", "results", "act1-{t}.csv"),
-    "act2": os.path.join(ROOT, "demo-triton", "results", "act2-{t}.csv"),
-    "act2_cuda": os.path.join(ROOT, "demo-triton", "results", "act2-{t}-cuda.csv"),
-    "sweep": os.path.join(ROOT, "demo-triton", "results", "sweep-{t}.csv"),
+    "act1": os.path.join(ROOT, "ai-demo-gpu-operator", "results", "act1-{t}.csv"),
+    "act2": os.path.join(ROOT, "ai-demo-triton", "results", "act2-{t}.csv"),
+    "act2_cuda": os.path.join(ROOT, "ai-demo-triton", "results", "act2-{t}-cuda.csv"),
+    "sweep": os.path.join(ROOT, "ai-demo-triton", "results", "sweep-{t}.csv"),
 }
 GPUS = {"aws": {"name": "NVIDIA L4", "mem_mib": 23034, "where": "AWS g6.xlarge · us-east-1"},
         "laptop": {"name": "RTX 4060 Laptop", "mem_mib": 8188, "where": "Laptop · k3s"}}
