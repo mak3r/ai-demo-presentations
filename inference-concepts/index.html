@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inference concepts — how the pieces relate</title>
+<script src="../inference-walkthrough/data.js"></script>
+<script src="faq.js"></script>
+<script src="../shared/ask.js"></script>
+<link rel="stylesheet" href="../shared/ask.css">
+<style>
+  @font-face { font-family: "SUSE"; font-weight: 300; src: url("../../brand/font/SUSE Font/SUSE-Light.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 400; src: url("../../brand/font/SUSE Font/SUSE-Regular.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 400; font-style: italic; src: url("../../brand/font/SUSE Font/SUSE-RegularItalic.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 600; src: url("../../brand/font/SUSE Font/SUSE-SemiBold.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 700; src: url("../../brand/font/SUSE Font/SUSE-Bold.otf") format("opentype"); }
+  @font-face { font-family: "SUSE Mono"; font-weight: 400; src: url("../../brand/font/SUSE monospace font/SUSEMono-Regular.otf") format("opentype"); }
+  @font-face { font-family: "SUSE Mono"; font-weight: 600; src: url("../../brand/font/SUSE monospace font/SUSEMono-SemiBold.otf") format("opentype"); }
+  /* Core palette (brand/colors/colors.css) + tints for surfaces and text on dark backgrounds */
+  :root {
+    --pine: #0C322C; --pine-2: #01564a; --pine-3: #008878;
+    --jungle: #30BA78; --mint: #90EBCD; --waterhole: #2453FF; --midnight: #192072; --persimmon: #FE7C3F;
+    --fog: #efefef; --white: #fff; --muted: #bababa; --blue-t: #81aefc; --pers-t: #ffb184;
+    --font: "SUSE", system-ui, sans-serif; --mono: "SUSE Mono", ui-monospace, Menlo, monospace;
+    /* layer colors */
+    --l-hw: #90EBCD; --l-rt: #81aefc; --l-srv: #30BA78; --l-share: #ffb184; --l-work: #FE7C3F; --l-meas: #efefef;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--pine); color: var(--fog); font-family: var(--font); }
+  body { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+  a { color: var(--mint); }
+  code { font-family: var(--mono); font-size: .92em; color: var(--mint); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 32px; border-bottom: 1px solid var(--pine-3); }
+  .logo { height: 34px; display: block; }
+  .wordmark { font-weight: 700; font-size: 26px; letter-spacing: .04em; color: var(--white); }
+  .brand { font-weight: 700; color: var(--jungle); }
+  .layer-tag { font-size: 12px; text-transform: uppercase; letter-spacing: .14em; padding: 3px 10px; border-radius: 999px; color: var(--pine); font-weight: 600; }
+  .hdr-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .chip { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--pine-3); color: var(--mint); cursor: pointer; background: transparent; }
+  .chip:hover { border-color: var(--jungle); color: var(--white); }
+  .chip.on { background: var(--jungle); color: var(--pine); border-color: var(--jungle); }
+
+  main { padding: 20px 32px 8px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 16px 28px; }
+  main.wide { grid-template-columns: 1fr; }
+  .titles { grid-column: 1 / -1; }
+  .kicker { font-family: var(--mono); color: var(--jungle); font-size: 14px; }
+  h1 { margin: 4px 0 6px; font-size: clamp(26px, 2.6vw, 40px); font-weight: 600; line-height: 1.15; color: var(--white); }
+  .lede { margin: 0; font-size: clamp(15px, 1.2vw, 19px); font-weight: 300; max-width: 85ch; }
+  .stage { background: var(--pine-2); border-radius: 14px; padding: 12px; display: flex; align-items: center; justify-content: center; min-height: 380px; }
+  .stage svg { width: 100%; height: auto; display: block; }
+  .cards { display: grid; gap: 10px; align-content: start; }
+  .card { background: var(--pine-2); border-radius: 12px; padding: 12px 16px; border-left: 4px solid var(--pine-3); }
+  .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+  .card p, .card li { margin: 0; font-size: 15px; line-height: 1.45; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card.what { border-left-color: var(--jungle); } .card.what h3 { color: var(--jungle); }
+  .card.demo { border-left-color: var(--blue-t); } .card.demo h3 { color: var(--blue-t); }
+  .card.links { border-left-color: var(--mint); } .card.links h3 { color: var(--mint); }
+  .card.watch { border-left-color: var(--persimmon); } .card.watch h3 { color: var(--persimmon); }
+  .card .chip { margin: 3px 4px 0 0; display: inline-block; }
+  .big { font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--white); }
+  table.mini { border-collapse: collapse; font-family: var(--mono); font-size: 13px; width: 100%; margin-top: 4px; }
+  table.mini th, table.mini td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--pine-3); }
+  table.mini th:first-child, table.mini td:first-child { text-align: left; }
+  table.mini th { color: var(--muted); font-weight: 400; }
+
+  /* concept map */
+  .map { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 260px; gap: 18px; }
+  .bands { display: grid; gap: 10px; }
+  .band { display: grid; grid-template-columns: 200px 1fr; align-items: center; background: var(--pine-2); border-radius: 12px; padding: 10px 14px; border-left: 6px solid; }
+  .band .name { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
+  .band .desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .band .items { display: flex; flex-wrap: wrap; gap: 8px; }
+  .term { font-family: var(--font); font-size: 15px; padding: 7px 14px; border-radius: 10px; background: var(--pine); border: 1px solid var(--pine-3); color: var(--white); cursor: pointer; }
+  .term:hover { border-color: var(--jungle); }
+  .side { background: var(--pine-2); border-radius: 12px; padding: 12px 14px; border-left: 6px solid var(--l-meas); display: flex; flex-direction: column; gap: 8px; }
+  .side .term { text-align: left; }
+  .rel { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .rel .lbl { font-size: 13px; color: var(--muted); }
+
+  footer { display: flex; align-items: center; gap: 14px; padding: 10px 32px 16px; }
+  .dots { display: flex; gap: 5px; flex-wrap: wrap; max-width: 55vw; }
+  .dot { width: 18px; height: 6px; border-radius: 3px; background: var(--pine-3); cursor: pointer; border: 0; padding: 0; }
+  .dot.done { background: var(--jungle); opacity: .5; } .dot.current { background: var(--jungle); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .nav { margin-left: auto; display: flex; gap: 8px; }
+  button.nav-btn { font-family: var(--font); font-size: 14px; background: transparent; color: var(--fog); border: 1px solid var(--pine-3); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+  button.nav-btn:hover { border-color: var(--jungle); }
+  .notes { position: fixed; left: 32px; right: 32px; bottom: 58px; background: var(--fog); color: #1d1d1d; border-radius: 12px; padding: 14px 18px; font-size: 15px; line-height: 1.5; box-shadow: 0 10px 40px rgba(0,0,0,.4); display: none; max-height: 40vh; overflow: auto; }
+  .notes.show { display: block; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .map { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="../../brand/logos/SUSE Primary Logo/SUSE_Logo-hor_L_Green-White-neg_sRGB.svg" alt="SUSE" onerror="this.outerHTML='<span class=&quot;wordmark&quot;>SUSE</span>'">
+  <span class="brand">AI inference · concepts</span>
+  <span class="layer-tag" id="tag"></span>
+  <div class="hdr-right">
+    <button class="chip" id="mapbtn">Concept map (M)</button>
+    <a class="chip" href="../inference-walkthrough/index.html" style="text-decoration:none">Walkthrough ↗</a>
+  </div>
+</header>
+<main id="main"></main>
+<div class="notes" id="notes"></div>
+<footer>
+  <div class="dots" id="dots"></div>
+  <span class="hint">← → step · M map · N notes · / ask</span>
+  <div class="nav"><button class="nav-btn" id="prev">← Back</button><button class="nav-btn" id="next">Next →</button></div>
+</footer>
+
+<script>
+const D = window.DATA || { targets: {}, gpus: {} };
+const LAYERS = {
+  work:  { name: "Workload",              color: "var(--l-work)",  desc: "who sends requests, and how" },
+  srv:   { name: "Serving",               color: "var(--l-srv)",   desc: "the server, the model, batching" },
+  rt:    { name: "Runtimes & libraries",  color: "var(--l-rt)",    desc: "what actually runs the math" },
+  share: { name: "Sharing & telemetry",   color: "var(--l-share)", desc: "dividing and watching the GPU" },
+  hw:    { name: "Hardware",              color: "var(--l-hw)",    desc: "the GPU itself" },
+  meas:  { name: "Measurements",          color: "var(--l-meas)",  desc: "how we judge it" },
+  rel:   { name: "How it fits together",  color: "var(--jungle)",  desc: "" },
+};
+const C = { pine: "#0C322C", lane: "#01564a", line: "#008878", jungle: "#30BA78", mint: "#90EBCD", water: "#2453FF", blue: "#81aefc", pers: "#FE7C3F", perst: "#ffb184", fog: "#efefef", muted: "#bababa", midnight: "#192072" };
+const fmt = (v, d = 0) => v == null || v === "n/a" ? "—" : (+v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+const rows = (t, set) => (D.targets?.[t]?.[set]?.rows) || [];
+const row = (t, set, ph) => rows(t, set).find(r => r.phase === ph);
+const svg = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="SUSE, system-ui, sans-serif"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${C.muted}"/></marker></defs>${body}</svg>`;
+const box = (x, y, w, h, fill, stroke, r = 8, extra = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${stroke ? `stroke="${stroke}"` : ""} ${extra}/>`;
+const txt = (x, y, s, o = {}) => `<text x="${x}" y="${y}" fill="${o.fill || C.fog}" font-size="${o.size || 13}" ${o.anchor ? `text-anchor="${o.anchor}"` : ""} ${o.weight ? `font-weight="${o.weight}"` : ""} ${o.mono ? 'font-family="SUSE Mono, monospace"' : ""}>${s}</text>`;
+const arrow = (x1, y1, x2, y2, col = C.muted, dash = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="1.6" ${dash ? `stroke-dasharray="${dash}"` : ""} marker-end="url(#ar)"/>`;
+
+// ---------------- line chart (for the knee, Little's law) ----------------
+function lineChart(series, o) {
+  const W = 760, H = 400, L = 70, R = 20, T = 30, B = 50;
+  const xs = series.flatMap(s => s.pts.map(p => p[0])), ys = series.flatMap(s => s.pts.map(p => p[1]));
+  const xmax = o.xmax || Math.max(...xs), ymax = o.ymax || Math.max(...ys) * 1.1;
+  const X = v => L + (v / xmax) * (W - L - R), Y = v => H - B - (v / ymax) * (H - T - B);
+  let b = "";
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; b += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${C.line}" stroke-width=".5"/>` + txt(L - 8, Y(v) + 4, fmt(v), { anchor: "end", size: 11, fill: C.muted, mono: 1 }); }
+  [...new Set(xs)].sort((a, b) => a - b).forEach(v => { b += txt(X(v), H - B + 18, fmt(v, o.xd || 0), { anchor: "middle", size: 11, fill: C.muted, mono: 1 }); });
+  b += txt((L + W - R) / 2, H - 10, o.xlabel, { anchor: "middle", size: 12, fill: C.muted }) + `<text transform="translate(16 ${(T + H - B) / 2}) rotate(-90)" fill="${C.muted}" font-size="12" text-anchor="middle">${o.ylabel}</text>`;
+  if (o.diag) b += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(xmax)}" y2="${Y(xmax)}" stroke="${C.muted}" stroke-dasharray="4 4"/>` + txt(X(xmax) - 30, Y(xmax) + 40, o.diag, { anchor: "end", size: 11, fill: C.muted });
+  series.forEach((s, k) => {
+    const pts = [...s.pts].sort((a, c) => a[0] - c[0]);
+    if (!s.dotsOnly) b += `<polyline fill="none" stroke="${s.color}" stroke-width="2.5" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`;
+    pts.forEach(p => { b += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${s.dotsOnly ? 5 : 3.5}" fill="${s.color}"/>`; });
+    b += box(L + 12 + k * 190, T - 22, 12, 12, s.color, null, 2) + txt(L + 30 + k * 190, T - 12, s.name, { size: 12 });
+  });
+  if (o.mark) b += `<rect x="${X(o.mark[0])}" y="${T}" width="${X(o.mark[1]) - X(o.mark[0])}" height="${H - T - B}" fill="${C.jungle}" opacity=".12"/>` + txt(X((o.mark[0] + o.mark[1]) / 2), T + 16, o.markLabel || "", { anchor: "middle", size: 12, fill: C.jungle, weight: 600 });
+  return svg(W, H, b);
+}
+
+// ---------------- visuals ----------------
+const V = {
+  stack() {
+    const layers = [
+      ["Clients (perf_analyzer)", "sends requests: gRPC / HTTP", C.pers],
+      ["Triton Inference Server", "endpoints · queue · dynamic batcher · metrics", C.jungle],
+      ["Backend: ONNX Runtime", "loads model.onnx (ResNet-50)", C.mint],
+      ["Execution provider: CUDA  |  TensorRT", "how ONNX Runtime runs it on the GPU", C.blue],
+      ["cuDNN  ·  TensorRT engine", "the GPU kernels: convolutions, matmuls", C.blue],
+      ["CUDA + NVIDIA driver", "installed by the GPU Operator", C.perst],
+      ["Kubernetes device plugin", "nvidia.com/gpu: 1 (or time-sliced ×4)", C.perst],
+      ["GPU: L4  ·  RTX 4060", "SMs (compute width) + memory", C.mint],
+    ];
+    let b = ""; const x = 120, w = 560, h = 42;
+    layers.forEach((l, i) => { const y = 14 + i * 50; b += box(x, y, w, h, C.pine, l[2]) + txt(x + 16, y + 18, l[0], { weight: 600, size: 15 }) + txt(x + 16, y + 34, l[1], { size: 12, fill: C.muted }); if (i) b += arrow(60, y - 4, 60, y + 20, C.muted); });
+    b += txt(60, 12, "runs on", { anchor: "middle", size: 11, fill: C.muted }) + `<line x1="60" y1="18" x2="60" y2="${14 + 7 * 50 + 30}" stroke="${C.line}" stroke-dasharray="3 3"/>`;
+    b += txt(700, 30, "you call", { size: 11, fill: C.muted }) + txt(700, 410, "you buy", { size: 11, fill: C.muted });
+    return svg(780, 420, b);
+  },
+  chain() {
+    const n = [
+      [40, 40, "Synchronous clients", C.pers], [40, 150, "Concurrency", C.pers], [40, 260, "Queue depth", C.jungle],
+      [300, 260, "Batch size", C.jungle], [300, 150, "Shapes change", C.blue], [560, 150, "Backend copes?", C.blue],
+      [560, 260, "GPU width used", C.mint], [560, 370, "Throughput ↑", C.fog], [300, 370, "Latency", C.fog], [40, 370, "Queue delay setting", C.jungle],
+    ];
+    let b = ""; const w = 200, h = 46;
+    n.forEach(([x, y, t, c]) => { b += box(x, y, w, h, C.pine, c) + txt(x + w / 2, y + 28, t, { anchor: "middle", weight: 600, size: 14 }); });
+    const e = (a, c, lbl, col) => { const [x1, y1] = a, [x2, y2] = c, horiz = y1 === y2;
+      b += arrow(x1, y1, x2, y2, col || C.muted) + (lbl ? (horiz ? txt((x1 + x2) / 2, y1 - 30, lbl, { size: 11, fill: C.muted, anchor: "middle" }) : txt(x1 + 8, (y1 + y2) / 2 + 4, lbl, { size: 11, fill: C.muted })) : ""); };
+    e([140, 86], [140, 148], "caps"); e([140, 196], [140, 258], "fills"); e([240, 283], [298, 283], "limits");
+    e([400, 258], [400, 198], "varies →"); e([500, 173], [558, 173], ""); e([500, 283], [558, 283], "bigger = wider");
+    e([660, 306], [660, 368], ""); e([660, 196], [660, 258], "if yes", C.jungle);
+    e([240, 393], [298, 393], "adds"); e([400, 306], [400, 368], "compute time");
+    b += txt(660, 140, "if no: re-tuning stalls", { anchor: "middle", size: 11, fill: C.pers });
+    b += box(560, 30, 200, 60, C.midnight, C.blue) + txt(660, 55, "Little's Law", { anchor: "middle", weight: 600, size: 14 }) + txt(660, 75, "in flight = throughput × latency", { anchor: "middle", size: 11, fill: C.blue });
+    return svg(800, 430, b);
+  },
+  little() {
+    const pts = [];
+    ["aws", "laptop"].forEach(t => rows(t, "sweep").forEach(r => pts.push([r.concurrency, r.img_s * r.p50_ms / 1000, t])));
+    if (!pts.length) return svg(760, 200, txt(20, 40, "Run make sweep to fill this chart.", { fill: C.muted }));
+    return lineChart([
+      { name: "L4", color: C.jungle, dotsOnly: 1, pts: pts.filter(p => p[2] === "aws") },
+      { name: "RTX 4060", color: C.blue, dotsOnly: 1, pts: pts.filter(p => p[2] === "laptop") },
+    ], { xlabel: "requests in flight (what perf_analyzer set)", ylabel: "throughput × median latency", xmax: 17, ymax: 17, diag: "perfect agreement" });
+  },
+  whoSees() {
+    const cols = [["perf_analyzer", "the client", ["throughput", "p50 / p95 latency", "requests in flight"], C.pers],
+      ["Triton statistics", "the server", ["queue time", "compute time", "batch size (inferences ÷ executions)"], C.jungle],
+      ["DCGM exporter", "the GPU", ["GPU util (time busy)", "memory used", "power, temperature"], C.mint]];
+    let b = "";
+    cols.forEach(([n, who, items, c], i) => { const x = 20 + i * 255; b += box(x, 20, 235, 330, C.pine, c) + txt(x + 117, 52, n, { anchor: "middle", weight: 700, size: 16, fill: c }) + txt(x + 117, 72, "sees " + who, { anchor: "middle", size: 12, fill: C.muted });
+      items.forEach((it, k) => { b += box(x + 16, 96 + k * 72, 203, 52, C.lane, null) + txt(x + 117, 127 + k * 72, it, { anchor: "middle", size: 13 }); }); });
+    b += txt(400, 385, "No single tool sees the whole picture: combine all three.", { anchor: "middle", size: 13, fill: C.muted });
+    return svg(800, 400, b);
+  },
+  gpus() {
+    const specs = [["SMs (compute units)", 58, 24, ""], ["CUDA cores", 7424, 3072, ""], ["Memory (GB)", 24, 8, ""], ["Bandwidth (GB/s)", 300, 256, ""], ["Power (W)", 72, 115, "laptop: up to"]];
+    let b = txt(260, 24, "NVIDIA L4", { anchor: "middle", weight: 700, fill: C.jungle, size: 15 }) + txt(560, 24, "RTX 4060 Laptop", { anchor: "middle", weight: 700, fill: C.blue, size: 15 });
+    specs.forEach(([n, a, l, note], i) => { const y = 50 + i * 70, m = Math.max(a, l);
+      b += txt(20, y + 24, n, { size: 13, fill: C.muted });
+      b += box(170, y + 8, 180 * a / m, 22, C.jungle, null, 4) + txt(176 + 180 * a / m, y + 25, fmt(a), { size: 13, mono: 1 });
+      b += box(470, y + 8, 180 * l / m, 22, C.blue, null, 4) + txt(476 + 180 * l / m, y + 25, (note ? "≤ " : "") + fmt(l), { size: 13, mono: 1 }); });
+    b += txt(400, 410, "Same architecture (Ada Lovelace, sm_89): the difference is width and memory, not features.", { anchor: "middle", size: 12, fill: C.muted });
+    return svg(800, 420, b);
+  },
+  resnet() {
+    let b = box(20, 120, 120, 120, C.lane, C.mint) + txt(80, 175, "image", { anchor: "middle", weight: 600 }) + txt(80, 195, "224 × 224 × 3", { anchor: "middle", size: 12, mono: 1, fill: C.muted });
+    for (let i = 0; i < 5; i++) { const x = 180 + i * 95, h = 160 - i * 22; b += box(x, 180 - h / 2, 70, h, C.pine, C.blue) + txt(x + 35, 185, ["conv", "×3", "×4", "×6", "×3"][i], { anchor: "middle", size: 12 }); }
+    b += txt(415, 290, "50 layers: convolutions + shortcut connections (“residual”)", { anchor: "middle", size: 12, fill: C.muted });
+    b += box(680, 130, 100, 100, C.lane, C.jungle) + txt(730, 175, "1000", { anchor: "middle", weight: 700, size: 18 }) + txt(730, 195, "class scores", { anchor: "middle", size: 12, fill: C.muted });
+    b += arrow(142, 180, 178, 180) + arrow(655, 180, 678, 180);
+    [["25.6 M", "weights"], ["~98 MB", "FP32 file"], ["~4 G", "multiply-adds / image"]].forEach(([v, l], i) => { b += box(150 + i * 180, 320, 160, 70, C.pine, C.line) + txt(230 + i * 180, 350, v, { anchor: "middle", weight: 700, size: 18, mono: 1 }) + txt(230 + i * 180, 372, l, { anchor: "middle", size: 12, fill: C.muted }); });
+    return svg(800, 410, b);
+  },
+  shapes() {
+    let b = txt(20, 30, "input tensor shape: [ N , 3 , 224 , 224 ]", { size: 18, mono: 1, weight: 600 }) + txt(20, 52, "N = batch size: the one dimension that changes", { size: 13, fill: C.muted });
+    [1, 2, 3, 4, 8].forEach((n, i) => { const x = 30 + i * 150; for (let k = 0; k < n; k++) b += box(x + (k % 4) * 26, 90 + Math.floor(k / 4) * 60 + (k % 2) * 4, 22, 50, k % 2 ? C.blue : C.mint, null, 3, 'opacity=".9"'); b += txt(x + 50, 230, `N = ${n}`, { anchor: "middle", mono: 1, size: 14 }); });
+    b += box(20, 260, 760, 130, C.pine, C.line) + txt(40, 290, "Why it matters", { weight: 700, fill: C.jungle });
+    b += txt(40, 318, "• A dynamic batcher produces a different N almost every run.", { size: 13 });
+    b += txt(40, 342, "• cuDNN (CUDA provider) re-tunes for each new shape → ~60 ms stall on the L4.", { size: 13 });
+    b += txt(40, 366, "• TensorRT builds one engine for a range: min 1 · opt 4 · max 8.", { size: 13 });
+    return svg(800, 400, b);
+  },
+  cudnn() {
+    const st = D.investigation?.cuda_mixed_batch_stats || [];
+    let b = box(20, 20, 360, 150, C.pine, C.blue) + txt(40, 48, "One convolution, many algorithms", { weight: 700 });
+    ["implicit GEMM", "FFT", "Winograd", "direct"].forEach((a, i) => { b += box(40 + (i % 2) * 165, 64 + Math.floor(i / 2) * 46, 150, 36, C.lane, null) + txt(115 + (i % 2) * 165, 87 + Math.floor(i / 2) * 46, a, { anchor: "middle", size: 13 }); });
+    b += box(420, 20, 360, 150, C.pine, C.blue) + txt(440, 48, "Exhaustive search (the default)", { weight: 700 }) + txt(440, 76, "try every algorithm for this shape,", { size: 13 }) + txt(440, 96, "keep the fastest", { size: 13 }) + txt(440, 128, "remembers: the last shape only", { size: 13, fill: C.pers }) + txt(440, 150, "(ONNX Runtime CUDA provider)", { size: 11, fill: C.muted });
+    b += txt(20, 205, "Triton's per-batch-size statistics on the L4 (CUDA provider, dynamic batching):", { size: 13, fill: C.muted });
+    const mx = Math.max(...st.map(s => s.avg_ms), 1);
+    st.forEach((s, i) => { const y = 225 + i * 42; b += txt(20, y + 22, `batch ${s.batch}`, { mono: 1, size: 13 }) + box(110, y + 6, 560 * s.avg_ms / mx, 24, s.avg_ms > 20 ? C.pers : C.jungle, null, 4) + txt(118 + 560 * s.avg_ms / mx, y + 24, `${s.avg_ms} ms`, { mono: 1, size: 13 }); });
+    return svg(800, 400, b);
+  },
+  tensorrt() {
+    const f = D.investigation?.fixed_batch?.tensorrt || [], c = D.investigation?.fixed_batch?.cuda_exhaustive || [];
+    let b = txt(20, 26, "BUILD — once, at model load (~15 s on the L4, then cached)", { weight: 700, fill: C.blue, size: 14 });
+    const steps = ["ONNX model", "fuse layers", "pick fastest kernels", "precision FP32 / FP16 / INT8", "shape profile 1 · 4 · 8", "engine (sm_89)"];
+    steps.forEach((s, i) => { const x = 20 + i * 128; b += box(x, 40, 116, 56, i === 5 ? C.lane : C.pine, i === 5 ? C.jungle : C.blue) + `<foreignObject x="${x + 4}" y="44" width="108" height="50"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#efefef;font:13px SUSE,sans-serif;text-align:center;display:flex;align-items:center;justify-content:center;height:48px">${s}</div></foreignObject>`; if (i) b += arrow(x - 12, 68, x - 2, 68); });
+    b += txt(20, 140, "RUN — every request: no tuning, any batch size in the profile", { weight: 700, fill: C.jungle, size: 14 });
+    b += txt(20, 170, "img/s on the L4 at a fixed batch size (one request in flight):", { size: 12, fill: C.muted });
+    const mx = Math.max(...f.map(r => r.img_s), ...c.map(r => r.img_s), 1);
+    [1, 4, 8].forEach((bs, i) => { const y = 190 + i * 62, rt = f.find(r => r.b === bs), rc = c.find(r => r.b === bs);
+      b += txt(20, y + 30, `batch ${bs}`, { mono: 1, size: 13 });
+      if (rc) b += box(110, y + 6, 520 * rc.img_s / mx, 20, C.blue, null, 3) + txt(116 + 520 * rc.img_s / mx, y + 21, `${fmt(rc.img_s)} cuDNN`, { size: 12, mono: 1 });
+      if (rt) b += box(110, y + 30, 520 * rt.img_s / mx, 20, C.jungle, null, 3) + txt(116 + 520 * rt.img_s / mx, y + 45, `${fmt(rt.img_s)} TensorRT`, { size: 12, mono: 1 }); });
+    return svg(800, 390, b);
+  },
+  triton() {
+    let b = box(220, 20, 560, 370, C.pine, C.jungle, 14) + txt(240, 48, "Triton Inference Server (one process)", { weight: 700, fill: C.jungle, size: 15 });
+    ["HTTP :8000", "gRPC :8001", "metrics :8002"].forEach((p, i) => { b += box(20, 70 + i * 90, 170, 50, C.lane, C.pers) + txt(105, 100 + i * 90, p, { anchor: "middle", mono: 1, size: 13 }) + arrow(192, 95 + i * 90, 236, 95 + i * 90); });
+    b += box(240, 70, 250, 140, C.lane, null) + txt(255, 95, "per model:", { weight: 600 }) + txt(255, 120, "• request queue", { size: 13 }) + txt(255, 142, "• scheduler / dynamic batcher", { size: 13 }) + txt(255, 164, "• instance_group: N copies", { size: 13 }) + txt(255, 186, "• statistics", { size: 13 });
+    b += box(510, 70, 250, 140, C.lane, null) + txt(525, 95, "model repository", { weight: 600 }) + txt(525, 120, "resnet50/config.pbtxt", { size: 12, mono: 1 }) + txt(525, 142, "resnet50/1/model.onnx", { size: 12, mono: 1 }) + txt(525, 170, "load / unload over the API", { size: 13 });
+    b += txt(240, 240, "backends (pluggable):", { weight: 600 });
+    ["TensorRT", "ONNX Runtime", "PyTorch", "Python", "vLLM", "TensorRT-LLM"].forEach((k, i) => { const x = 240 + (i % 3) * 178, y = 254 + Math.floor(i / 3) * 56; b += box(x, y, 165, 44, k === "ONNX Runtime" ? C.lane : C.pine, k === "ONNX Runtime" ? C.jungle : C.line) + txt(x + 82, y + 27, k, { anchor: "middle", size: 13 }); });
+    return svg(800, 410, b);
+  },
+  tritonTrt() {
+    let b = box(20, 20, 760, 70, C.pine, C.jungle) + txt(40, 50, "Triton = the server", { weight: 700, fill: C.jungle, size: 16 }) + txt(40, 72, "network endpoints · queues · batching · scheduling · model management · metrics", { size: 13 });
+    const paths = [
+      { x: 20, title: "TensorRT backend", sub: ["model.plan (prebuilt engine)", "fastest, GPU-specific"], hl: 0 },
+      { x: 280, title: "ONNX Runtime backend", sub: ["model.onnx", "execution provider:"], hl: 1 },
+      { x: 540, title: "PyTorch / Python / vLLM …", sub: ["other frameworks", "own kernels"], hl: 0 },
+    ];
+    paths.forEach(p => { b += arrow(p.x + 120, 92, p.x + 120, 128) + box(p.x, 130, 240, 90, C.pine, p.hl ? C.jungle : C.line) + txt(p.x + 16, 156, p.title, { weight: 700, size: 14 }) + txt(p.x + 16, 180, p.sub[0], { size: 12, fill: C.muted }) + txt(p.x + 16, 200, p.sub[1], { size: 12, fill: C.muted }); });
+    b += box(230, 101, 340, 20, C.lane, null, 4) + txt(400, 115, "picks a backend per model (config.pbtxt: backend / platform)", { anchor: "middle", size: 12, fill: C.muted });
+    b += box(280, 240, 115, 70, C.lane, C.blue) + txt(337, 266, "CUDA EP", { anchor: "middle", weight: 600, size: 13 }) + txt(337, 288, "→ cuDNN", { anchor: "middle", size: 12 }) + txt(337, 328, "Act 1", { anchor: "middle", size: 12, fill: C.pers, weight: 600 });
+    b += box(405, 240, 115, 70, C.lane, C.jungle) + txt(462, 266, "TensorRT EP", { anchor: "middle", weight: 600, size: 13 }) + txt(462, 288, "→ TensorRT", { anchor: "middle", size: 12 }) + txt(462, 328, "Act 2", { anchor: "middle", size: 12, fill: C.jungle, weight: 600 });
+    b += arrow(337, 222, 337, 238) + arrow(462, 222, 462, 238);
+    b += box(20, 240, 240, 70, C.lane, C.blue) + txt(140, 266, "TensorRT", { anchor: "middle", weight: 600, size: 13 }) + txt(140, 288, "runtime", { anchor: "middle", size: 12 }) + arrow(140, 222, 140, 238);
+    b += box(20, 350, 760, 44, C.midnight, C.blue) + txt(400, 377, "TensorRT = the compiler + runtime that makes the math fast on one specific GPU", { anchor: "middle", size: 14, weight: 600 });
+    return svg(800, 410, b);
+  },
+  howMany() {
+    const per = { aws: (row("aws", "act1", "B")?.fb_used_mib || 2135) / 4, laptop: (row("laptop", "act1", "B")?.fb_used_mib || 1783) / 4 };
+    const tot = { aws: D.gpus?.aws?.mem_mib || 23034, laptop: D.gpus?.laptop?.mem_mib || 8188 };
+    let b = txt(20, 26, "Three ways to put work on one GPU", { weight: 700, size: 15 });
+    const opts = [["A · many servers", "time-slicing ×N (Act 1)", "N processes take turns", C.pers], ["B · one server, N instances", "instance_group count: N", "one process, N copies", C.blue], ["C · one server, batching", "dynamic batching (Act 2)", "one copy, fuller batches", C.jungle]];
+    opts.forEach(([t, s, d, c], i) => { const x = 20 + i * 255; b += box(x, 40, 240, 92, C.pine, c) + txt(x + 14, 66, t, { weight: 700, size: 14, fill: c }) + txt(x + 14, 90, s, { size: 12, mono: 1 }) + txt(x + 14, 112, d, { size: 12, fill: C.muted }); });
+    b += txt(20, 170, "How many A-style servers fit? GPU memory sets the ceiling (each ResNet-50 server ≈ CUDA context + weights + workspace):", { size: 12, fill: C.muted });
+    ["aws", "laptop"].forEach((t, i) => { const y = 190 + i * 90, n = Math.floor(tot[t] / per[t]), w = 640;
+      b += txt(20, y + 18, `${D.gpus?.[t]?.name || t}: ${fmt(tot[t])} MiB ÷ ~${fmt(per[t])} MiB per server ≈ ${n} servers`, { size: 13, weight: 600 });
+      for (let k = 0; k < n; k++) b += box(20 + k * (w / n), y + 30, Math.max(2, w / n - 2), 30, k < 4 ? C.pers : C.pine, k < 4 ? null : C.line, 3);
+      b += txt(20 + w + 10, y + 50, "memory full", { size: 12, fill: C.muted }); });
+    b += txt(20, 395, "…but Act 1 showed more servers ≠ more throughput. Real limits are memory, then contention.", { size: 13, fill: C.pers });
+    return svg(800, 410, b);
+  },
+  timeslice() {
+    const procs = ["server 1", "server 2", "server 3", "server 4"], cols = [C.pers, C.blue, C.mint, C.perst];
+    let b = txt(20, 26, "Time-slicing: one server on the GPU at a time", { weight: 700, size: 14, fill: C.pers });
+    procs.forEach((p, i) => { b += txt(20, 62 + i * 34, p, { size: 12, fill: C.muted }); for (let k = 0; k < 4; k++) { const x = 110 + (k * 4 + i) * 40; b += box(x, 46 + i * 34, 36, 24, cols[i], null, 3); } });
+    b += txt(110, 200, "time →", { size: 11, fill: C.muted }) + txt(780, 200, "context switch between every slice", { anchor: "end", size: 11, fill: C.muted });
+    b += txt(20, 246, "Batching: one server fills more of the GPU's width at once", { weight: 700, size: 14, fill: C.jungle });
+    for (let k = 0; k < 8; k++) { const x = 110 + k * 82; for (let j = 0; j < 4; j++) b += box(x, 262 + j * 20, 76, 16, j < 2 ? C.jungle : C.lane, null, 3); }
+    b += txt(20, 300, "GPU width", { size: 12, fill: C.muted }) + txt(110, 365, "each run: a batch of ≈2 fills part of the width (more with more requests in flight)", { size: 11, fill: C.muted });
+    b += txt(20, 400, "Time-slicing shares time. It does not add width, and every process keeps its own memory.", { size: 13 });
+    return svg(800, 410, b);
+  },
+  dcgm() {
+    let b = txt(20, 26, "GPU util = % of time that ANY kernel was running", { weight: 700, size: 14 });
+    const rowsS = [["Case 1: one small kernel, always on", 1.0, 0.15], ["Case 2: big batches, gaps between", 0.6, 0.9]];
+    rowsS.forEach(([t, busy, width], i) => { const y = 50 + i * 165; b += txt(20, y + 14, t, { size: 13, fill: C.muted });
+      for (let s = 0; s < 12; s++) for (let k = 0; k < 10; k++) { const on = (s < 12 * busy) && (k < 10 * width); b += box(20 + s * 52, y + 26 + k * 11, 48, 9, on ? C.jungle : C.lane, null, 2); }
+      b += txt(660, y + 60, `util ${Math.round(busy * 100)}%`, { size: 16, weight: 700, mono: 1 }) + txt(660, y + 84, `SMs busy ${Math.round(width * 100)}%`, { size: 13, mono: 1, fill: C.mint }); });
+    b += txt(20, 395, "rows = SMs (width) · columns = time. Util only counts columns.", { size: 12, fill: C.muted });
+    return svg(800, 405, b);
+  },
+  sync() {
+    let b = txt(20, 26, "Closed loop (synchronous): send → wait → send", { weight: 700, size: 14, fill: C.pers });
+    for (let c = 0; c < 4; c++) { const y = 46 + c * 40; b += txt(20, y + 17, `client ${c + 1}`, { size: 12, fill: C.muted }); for (let k = 0; k < 6; k++) { const x = 100 + k * 110 + c * 12; b += box(x, y, 24, 22, C.pers, null, 3) + `<line x1="${x + 24}" y1="${y + 11}" x2="${x + 100}" y2="${y + 11}" stroke="${C.line}" stroke-dasharray="3 3"/>`; } }
+    b += txt(100, 220, "■ request in flight   ┄ waiting for the answer", { size: 12, fill: C.muted }) + txt(20, 250, "→ never more than 4 requests in flight: the batch can't exceed 4 (measured average ≈ 2)", { size: 13 });
+    b += txt(20, 300, "Open loop: requests arrive on their own schedule", { weight: 700, size: 14, fill: C.jungle });
+    for (let k = 0; k < 30; k++) { const x = 100 + ((k * 97) % 660), y = 316 + (k % 3) * 22; b += box(x, y, 20, 16, C.jungle, null, 3); }
+    b += txt(20, 400, "Real users behave more like this: load doesn't politely wait for answers.", { size: 13, fill: C.muted });
+    return svg(800, 410, b);
+  },
+  concurrency() {
+    let b = txt(400, 30, "in flight  =  throughput  ×  latency", { anchor: "middle", weight: 700, size: 22, mono: 1 });
+    [["16 requests in flight", C.pers], ["1,263 img/s", C.jungle], ["12.2 ms median", C.blue]].forEach(([t, c], i) => { b += box(40 + i * 250, 60, 220, 60, C.pine, c) + txt(150 + i * 250, 97, t, { anchor: "middle", weight: 600, size: 15 }); });
+    b += txt(400, 145, "L4, batching on: 1,263 × 0.0122 s ≈ 15.4 ≈ 16 ✓", { anchor: "middle", size: 13, mono: 1, fill: C.muted });
+    b += txt(20, 190, "Raise concurrency and one of the other two must give:", { size: 14, weight: 600 });
+    b += box(20, 210, 370, 160, C.pine, C.jungle) + txt(40, 240, "Below the knee", { weight: 700, fill: C.jungle }) + txt(40, 268, "throughput rises", { size: 13 }) + txt(40, 290, "latency barely moves", { size: 13 }) + txt(40, 330, "the GPU had spare width", { size: 12, fill: C.muted });
+    b += box(410, 210, 370, 160, C.pine, C.pers) + txt(430, 240, "Past the knee", { weight: 700, fill: C.pers }) + txt(430, 268, "throughput flat", { size: 13 }) + txt(430, 290, "latency rises in step with load", { size: 13 }) + txt(430, 330, "requests just wait in the queue", { size: 12, fill: C.muted });
+    return svg(800, 390, b);
+  },
+  batching() {
+    let b = txt(20, 26, "Dynamic batcher: hold requests briefly, run them together", { weight: 700, size: 14 });
+    b += box(20, 50, 160, 200, C.pine, C.water, 8, 'stroke-dasharray="4 3"') + txt(100, 72, "queue", { anchor: "middle", fill: C.blue });
+    [0, 1, 2].forEach(k => { b += box(60 + (k % 2) * 40, 100 + Math.floor(k / 2) * 40, 30, 30, C.water, null, 4); });
+    b += arrow(182, 150, 258, 150, C.blue) + box(260, 100, 200, 100, C.lane, C.jungle) + txt(360, 145, "one batch", { anchor: "middle", weight: 600 }) + txt(360, 168, "N = 3", { anchor: "middle", mono: 1 });
+    b += arrow(462, 150, 538, 150) + box(540, 100, 220, 100, C.pine, C.mint) + txt(650, 145, "GPU: 1 run", { anchor: "middle", weight: 600 }) + txt(650, 168, "≈ cost of 1.5 runs", { anchor: "middle", size: 12, fill: C.muted });
+    b += box(20, 280, 370, 110, C.pine, C.line) + txt(40, 308, "max_queue_delay_microseconds", { mono: 1, size: 13, weight: 600 }) + txt(40, 334, "how long to wait for company", { size: 13 }) + txt(40, 360, "too long → latency (20 ms: 3 ms → 23 ms)", { size: 12, fill: C.pers });
+    b += box(410, 280, 370, 110, C.pine, C.line) + txt(430, 308, "preferred_batch_size", { mono: 1, size: 13, weight: 600 }) + txt(430, 334, "sizes that dispatch immediately", { size: 13 }) + txt(430, 360, "never waiting → batches of 1 (= off)", { size: 12, fill: C.pers });
+    return svg(800, 400, b);
+  },
+  throughput() {
+    const t = "aws", a = row(t, "act1", "A"), bb = row(t, "act1", "B"), off = row(t, "act2", "off"), on = row(t, "act2", "on");
+    const bars = [["Act 1 · 1 server", a?.total_img_s, C.muted], ["Act 1 · 4 servers", bb?.total_img_s, C.pers], ["Act 2 · off", off?.total_img_s, C.blue], ["Act 2 · batching", on?.total_img_s, C.jungle]];
+    const mx = Math.max(...bars.map(x => x[1] || 0), 1);
+    let b = txt(20, 26, "Throughput on the L4 (img/s, 4 clients unless noted)", { weight: 700, size: 14 });
+    bars.forEach(([n, v, c], i) => { const y = 50 + i * 78; b += txt(20, y + 30, n, { size: 13 }) + box(200, y + 10, 500 * (v || 0) / mx, 34, c, null, 4) + txt(208 + 500 * (v || 0) / mx, y + 33, fmt(v), { mono: 1, size: 15, weight: 600 }); });
+    b += txt(20, 395, "Completed work per second. The number customers pay for.", { size: 13, fill: C.muted });
+    return svg(800, 405, b);
+  },
+  p95() {
+    let b = txt(20, 26, "Latency distribution (illustration)", { weight: 700, size: 14 });
+    const hs = [2, 6, 14, 22, 26, 20, 12, 8, 5, 3, 2, 1, 1, 1];
+    hs.forEach((h, i) => { b += box(60 + i * 48, 300 - h * 9, 40, h * 9, i >= 10 ? C.pers : C.jungle, null, 3); });
+    b += `<line x1="${60 + 4.4 * 48}" y1="60" x2="${60 + 4.4 * 48}" y2="305" stroke="${C.blue}" stroke-width="2"/>` + txt(60 + 4.4 * 48 + 6, 76, "p50: half are faster", { size: 12, fill: C.blue });
+    b += `<line x1="${60 + 10 * 48}" y1="60" x2="${60 + 10 * 48}" y2="305" stroke="${C.pers}" stroke-width="2"/>` + txt(60 + 10 * 48 + 6, 76, "p95: 95% are faster", { size: 12, fill: C.pers });
+    b += txt(360, 330, "milliseconds per request →", { anchor: "middle", size: 12, fill: C.muted });
+    b += txt(20, 372, "Averages hide the slow tail. Users notice the tail; SLOs are written on p95 / p99.", { size: 13 });
+    b += txt(20, 396, "Act 2 on the CUDA provider: p50 5.7 ms but p95 123 ms — the re-tuning stalls live in the tail.", { size: 12, fill: C.pers });
+    return svg(800, 405, b);
+  },
+  utilization() {
+    let b = txt(20, 26, "Three different things called “utilization”", { weight: 700, size: 14 });
+    [["Time busy", "DCGM GPU util", "is any kernel running?", C.mint], ["Width busy", "SM activity / occupancy", "how many SMs, how full?", C.blue], ["Memory", "framebuffer used", "how much is reserved?", C.perst]].forEach(([t, m, q, c], i) => { const x = 20 + i * 255; b += box(x, 44, 240, 120, C.pine, c) + txt(x + 14, 72, t, { weight: 700, size: 15, fill: c }) + txt(x + 14, 98, m, { size: 12, mono: 1 }) + txt(x + 14, 122, q, { size: 12, fill: C.muted }); });
+    const a = row("aws", "act1", "A"), bb = row("aws", "act1", "B");
+    b += txt(20, 205, "Measured on the L4, Act 1:", { size: 13, weight: 600 });
+    b += txt(20, 235, `1 server: util ${fmt(a?.gpu_util_pct)}% · ${fmt(a?.total_img_s)} img/s`, { size: 14, mono: 1 });
+    b += txt(20, 262, `4 servers: util ${fmt(bb?.gpu_util_pct)}% · ${fmt(bb?.total_img_s)} img/s`, { size: 14, mono: 1 });
+    b += txt(20, 300, "Util went DOWN while work went UP. Utilization is an input signal, not a result.", { size: 14, fill: C.pers, weight: 600 });
+    b += txt(20, 340, "Judge efficiency by work per GPU (img/s, tokens/s) at your latency target.", { size: 13 });
+    return svg(800, 380, b);
+  },
+  knee() {
+    const series = [];
+    [["aws", "L4", C.jungle], ["laptop", "RTX 4060", C.blue]].forEach(([t, n, c]) => { const r = rows(t, "sweep");
+      if (r.length) { series.push({ name: `${n} batching`, color: c, pts: r.filter(x => x.batching === "on").map(x => [x.concurrency, x.img_s]) });
+        series.push({ name: `${n} off`, color: c, dash: "5 5", pts: r.filter(x => x.batching === "off").map(x => [x.concurrency, x.img_s]) }); } });
+    if (!series.length) return svg(760, 200, txt(20, 40, "Run make sweep to fill this chart.", { fill: C.muted }));
+    return lineChart(series, { xlabel: "requests in flight", ylabel: "throughput (img/s)", mark: [9, 13.5], markLabel: "knee" });
+  },
+};
+
+// ---------------- slides ----------------
+const S = [];
+const add = (o) => S.push(o);
+add({ id: "title", layer: "rel", title: "The vocabulary of inference", lede: "Fifteen terms from the Act 1 / Act 2 demos: what each one is, where it showed up in our measurements, and how they pull on each other.",
+  visual: () => V.stack(), what: "Every slide has: what it is, what we measured, what it connects to (click to jump), and the trap to avoid.",
+  demo: "Numbers are live from the demo repos' results (L4 on AWS and the RTX 4060 laptop).", watch: "Press M at any time for the concept map.", notes: "Use this deck before or after the walkthrough. The stack on the left is the whole talk in one picture: everything we discuss lives on one of these layers." });
+add({ id: "map", map: true, layer: "rel", title: "Concept map", lede: "Each term lives in one layer. Click a term to open it." });
+add({ id: "stack", layer: "rel", title: "What runs on what", lede: "From the client's request down to the silicon. Each layer only talks to its neighbours.", visual: () => V.stack(),
+  what: "A request goes in at the top and becomes GPU kernels at the bottom. Each layer has its own defaults, and they interact.",
+  demo: "Act 1 → Act 2 changed two layers: one server instead of four (Serving), and TensorRT instead of cuDNN (Runtime).",
+  links: ["triton", "tritontrt", "cudnn", "tensorrt", "timeslice", "gpu"], watch: "Our Act 2 surprise came from two layers interacting: the batcher (Serving) changed shapes, and the runtime (cuDNN) re-tuned for every one.", notes: "Walk top to bottom once, slowly. Then point out: the GPU Operator installs the bottom three layers; Triton and the model are what the platform team deploys." });
+add({ id: "chain", layer: "rel", title: "Cause and effect", lede: "How the workload decides the batch size, and the batch size decides throughput and latency.", visual: () => V.chain(),
+  what: "Concurrency caps the queue; the queue caps the batch; bigger batches use more GPU width — if the backend copes with changing shapes. Waiting to form batches costs latency.",
+  demo: "4 synchronous clients → ≤ 4 in flight → average batch ≈ 2 → 1.7× (L4) / 1.9× (RTX 4060) Act 1's throughput.",
+  links: ["sync", "concurrency", "batching", "shapes", "cudnn", "throughput", "p95"], watch: "Tuning the batcher can't fix a workload that never has more than one or two requests waiting.", notes: "This is the slide to come back to when someone asks “why didn't batching give 4×?”" });
+add({ id: "little", layer: "rel", title: "Little's Law: the one equation", lede: "Requests in flight = throughput × latency. It held at every point we measured, on both GPUs.", visual: () => V.little(),
+  what: "A law of queues, not of GPUs: whatever the system, the three numbers are tied. Fix two and the third is decided.",
+  demo: () => { const r = rows("aws", "sweep").find(x => x.batching === "on" && x.concurrency === 16); return r ? `L4, 16 in flight: ${fmt(r.img_s)} img/s × ${fmt(r.p50_ms, 2)} ms = <span class="big">${fmt(r.img_s * r.p50_ms / 1000, 1)}</span>` : "Run make sweep."; },
+  links: ["concurrency", "throughput", "p95", "knee"], watch: "It uses average (here median) latency, not p95. To raise throughput at a fixed concurrency you must cut latency, and vice versa.", notes: "Each dot is one sweep measurement; the dashed line is where throughput × latency exactly equals concurrency." });
+add({ id: "whosees", layer: "rel", title: "Who measures what", lede: "Three tools, three viewpoints: the client, the server, the GPU.", visual: () => V.whoSees(),
+  what: "perf_analyzer sees what users feel; Triton's statistics see where time goes inside the server; DCGM sees the hardware.",
+  demo: "The cuDNN surprise was invisible to DCGM and only half-visible to the client (slow p95). Triton's per-batch-size statistics showed the cause.",
+  links: ["throughput", "p95", "dcgm", "utilization", "triton"], watch: "Dashboards built only on DCGM util will tell you the wrong story (see Utilization).", notes: "Good moment to plug observability: SUSE Observability / Prometheus + Grafana combine all three." });
+// concepts
+add({ id: "gpu", layer: "hw", title: "The GPUs: NVIDIA L4 and RTX 4060 Laptop", lede: "Same architecture, very different width. Width is what batching fills.", visual: () => V.gpus(),
+  what: "A GPU is thousands of small cores grouped into SMs (streaming multiprocessors), plus its own fast memory. L4: a 72 W data-center card. RTX 4060 Laptop: a consumer mobile chip.",
+  demo: "Batching's best gain: 2.5× on the L4 (58 SMs) vs 1.5× on the RTX 4060 (24 SMs). The wider GPU had more idle width to fill.",
+  links: ["batching", "knee", "utilization", "howmany"], watch: "Neither supports MIG (hardware partitioning). That needs A100 / H100-class GPUs.", notes: "The TensorRT engine file is named …sm89.engine on both: same compute capability (8.9), so the same software stack works on the laptop and in the cloud." });
+add({ id: "resnet", layer: "srv", title: "ResNet-50: the model", lede: "A 2015 image classifier: 224×224 photo in, 1000 class scores out. Small, standard, and easy to measure.", visual: () => V.resnet(),
+  what: "A convolutional neural network with 50 layers and shortcut (“residual”) connections. We use the ONNX file from the ONNX Model Zoo, FP32.",
+  demo: () => `One model copy in GPU memory ≈ ${fmt(row("aws", "act2", "on")?.fb_used_mib)} MiB on the L4 including the server's CUDA context — tiny next to an LLM.`,
+  links: ["shapes", "triton", "tensorrt", "throughput"], watch: "Small models leave GPUs idle per request — that's why batching matters so much here. LLMs change the picture (tokens, not images).", notes: "Chosen deliberately: every inference stack supports it, so the comparison is about serving, not the model." });
+add({ id: "shapes", layer: "rt", title: "Shapes", lede: "The dimensions of a tensor. With dynamic batching, the batch dimension changes almost every run.", visual: () => V.shapes(),
+  what: "ResNet-50's input is [N, 3, 224, 224]: N images × 3 colour channels × 224 × 224 pixels. N is the batch size.",
+  demo: "Mixed batch sizes made ONNX Runtime's CUDA provider stall ~60 ms per change on the L4. A TensorRT profile of 1–8 removed the stalls.",
+  links: ["cudnn", "tensorrt", "batching", "resnet"], watch: "Anything that tunes or compiles per shape (cuDNN search, TensorRT engines, torch.compile) must be told the range of shapes to expect.", notes: "LLMs have shapes that change every token — a big reason LLM servers use specialised batching (continuous batching, paged KV cache)." });
+add({ id: "cudnn", layer: "rt", title: "cuDNN", lede: "NVIDIA's library of deep-learning building blocks: convolutions, pooling, normalization — each with several algorithms.", visual: () => V.cudnn(),
+  what: "Frameworks call cuDNN instead of writing GPU kernels. For each convolution, cuDNN offers several algorithms; the fastest depends on the exact shape, so runtimes benchmark them (“exhaustive search”).",
+  demo: "Steady batch-2 runs: 3.7 ms. Each switch to batch 1 or 3: ~60 ms (re-benchmarking). Throughput fell from 514 to 32–183 img/s with batching on.",
+  links: ["shapes", "tensorrt", "tritontrt", "p95"], watch: "Defaults tuned for fixed shapes (training, single requests) can be terrible for dynamic batching. Measure per batch size.", notes: "Heuristic search avoids the stalls but picks slower kernels (batch 1: 6.5 ms vs 1.8 ms). TensorRT avoided both problems." });
+add({ id: "tensorrt", layer: "rt", title: "TensorRT", lede: "NVIDIA's inference compiler and runtime: turns a trained model into an engine optimised for one specific GPU.", visual: () => V.tensorrt(),
+  what: "At build time it fuses layers, picks the fastest kernels, optionally lowers precision (FP16/INT8), and prepares for a range of shapes. At run time it just executes the engine.",
+  demo: "Batch 4 on the L4: 1,019 img/s with TensorRT vs 734 with cuDNN. Engine build: ~15 s at model load, cached in the pod.",
+  links: ["tritontrt", "cudnn", "shapes", "triton"], watch: "Engines are GPU-specific and version-specific: build on (or for) the GPU you deploy on. Lower precision needs an accuracy check.", notes: "We stayed at FP32 to keep Act 1 vs Act 2 fair. FP16 on the L4 would add a lot more — a good future lesson." });
+add({ id: "triton", layer: "srv", title: "Triton Inference Server", lede: "An open-source model server: it puts models behind HTTP/gRPC, queues and batches requests, and runs them on pluggable backends.", visual: () => V.triton(),
+  what: "One Triton process can serve many models, each with its own queue, batcher, and number of copies (instance_group). It exposes standard KServe-v2 endpoints and Prometheus metrics.",
+  demo: "Act 1: 4 Triton processes, 1 model each. Act 2: 1 Triton process, 1 model, dynamic batching. We reloaded the model config live through its API between phases.",
+  links: ["tritontrt", "howmany", "batching", "whosees"], watch: "“Triton” is also the name of an unrelated GPU programming language (OpenAI Triton). Different project.", notes: "Triton doesn't do the math itself — the backend does. Triton's job is getting the right requests to the right model at the right time." });
+add({ id: "tritontrt", layer: "srv", title: "Triton and TensorRT: how they relate", lede: "Triton is the server; TensorRT is one of the engines it can run. You can use either without the other.", visual: () => V.tritonTrt(),
+  what: "Triton chooses a backend per model. The TensorRT backend runs prebuilt engines (.plan). Other backends (ONNX Runtime, PyTorch) can also call TensorRT internally — that's the path we used.",
+  demo: "Act 1: Triton → ONNX Runtime → CUDA provider → cuDNN. Act 2: Triton → ONNX Runtime → TensorRT provider → TensorRT. Same Triton, same model file.",
+  links: ["triton", "tensorrt", "cudnn", "stack"], watch: "“Triton is faster” and “TensorRT is faster” are different claims: Triton adds batching and scheduling; TensorRT makes each run faster.", notes: "Analogy: Triton is the restaurant (orders, queue, waiters); TensorRT is a very fast kitchen appliance. A restaurant can use several appliances." });
+add({ id: "howmany", layer: "srv", title: "How many Triton servers on one GPU?", lede: "As many as fit in memory — and Act 1 showed why you usually want one.", visual: () => V.howMany(),
+  what: "Triton servers are just processes (pods). Kubernetes normally gives a pod a whole GPU; time-slicing advertises N “replicas” so N pods share it. There is no Triton limit — GPU memory is the hard ceiling, contention the practical one.",
+  demo: "Each ResNet-50 server used ~450–530 MiB. Four servers: 3.9× the memory for 1.1–1.3× the throughput.",
+  links: ["timeslice", "triton", "gpu", "batching"], watch: "Prefer one server per GPU with several models / instances (instance_group) and batching. Hard isolation needs MIG (A100/H100-class) or separate GPUs.", notes: "Other sharing modes: MPS (processes run concurrently, with a per-GPU client limit) and MIG (up to 7 hardware partitions on A100/H100). Neither L4 nor RTX 4060 supports MIG." });
+add({ id: "timeslice", layer: "share", title: "Time-slicing", lede: "A Kubernetes device-plugin setting that lets several pods share one GPU by taking turns.", visual: () => V.timeslice(),
+  what: "The GPU Operator's device plugin advertises one physical GPU as N schedulable nvidia.com/gpu. The GPU then switches between processes. No memory isolation, no extra compute.",
+  demo: () => { const a = row("aws", "act1", "A"), b = row("aws", "act1", "B"); return a && b ? `L4: 4 time-sliced servers → ${fmt(b.total_img_s)} img/s vs ${fmt(a.total_img_s)} for one; each client ${fmt(b.p50_ms / a.p50_ms, 1)}× slower.` : ""; },
+  links: ["howmany", "dcgm", "utilization", "batching"], watch: "Good for many light, bursty workloads (notebooks, dev). Bad for throughput: it shares time, not width.", notes: "Lesson 5 in demo-gpu-operator covers time-slicing vs MPS vs MIG." });
+add({ id: "dcgm", layer: "share", title: "DCGM GPU util", lede: "NVIDIA's Data Center GPU Manager metric DCGM_FI_DEV_GPU_UTIL: the fraction of time any kernel was running.", visual: () => V.dcgm(),
+  what: "DCGM exports GPU health and usage to Prometheus (via the GPU Operator's DCGM exporter). GPU_UTIL is sampled and averaged — it counts time, not how much of the GPU was used.",
+  demo: () => { const a = row("aws", "act1", "A"), b = row("aws", "act1", "B"); return a && b ? `L4: util ${fmt(a.gpu_util_pct)}% → ${fmt(b.gpu_util_pct)}% while throughput went ${fmt(a.total_img_s)} → ${fmt(b.total_img_s)} img/s.` : ""; },
+  links: ["utilization", "whosees", "timeslice"], watch: "100% util can mean one tiny kernel always running. Use profiling metrics (SM active / occupancy) where available, and throughput.", notes: "Memory (FB_USED), power and temperature from DCGM are reliable and useful. Util is the one to be careful with." });
+add({ id: "sync", layer: "work", title: "Synchronous clients", lede: "A client that sends one request and waits for the answer before sending the next (a “closed loop”).", visual: () => V.sync(),
+  what: "Like a single-threaded app calling an API. The number of clients × requests each keeps open = the most requests that can ever be in flight.",
+  demo: "Our 4 clients (perf_analyzer, concurrency 1 each) could never give Triton more than 4 requests to batch. Average batch: ≈ 2.",
+  links: ["concurrency", "batching", "chain"], watch: "Benchmarks with closed-loop clients understate what batching can do under real (open-loop) traffic — and can hide queueing collapse.", notes: "This is the side-agent's observation: the Act 2 gain was capped by the clients, not by Triton." });
+add({ id: "concurrency", layer: "work", title: "Concurrency", lede: "How many requests are in flight at the same moment.", visual: () => V.concurrency(),
+  what: "Set by the clients (how many, and how many requests each keeps open). Through Little's Law it ties throughput and latency together.",
+  demo: "Sweep on the L4, batching on: 1 in flight → 326 img/s; 16 in flight → 1,263 img/s at 12 ms median latency.",
+  links: ["little", "sync", "knee", "batching"], watch: "More concurrency only helps until the GPU is full. Past the knee it only adds latency.", notes: "Autoscalers (KServe, KEDA) often target concurrency per replica — pick it from the knee." });
+add({ id: "batching", layer: "srv", title: "Dynamic batching", lede: "The server briefly holds requests and runs them together as one batch.", visual: () => V.batching(),
+  what: "Configured per model: max_queue_delay_microseconds (how long to wait) and preferred_batch_size (sizes that go immediately). It turns many small GPU runs into fewer, wider ones.",
+  demo: () => { const off = row("aws", "act2", "off"), on = row("aws", "act2", "on"); return off && on ? `L4, 4 clients: ${fmt(off.total_img_s)} → ${fmt(on.total_img_s)} img/s, and median latency ${fmt(off.p50_ms, 1)} → ${fmt(on.p50_ms, 1)} ms.` : ""; },
+  links: ["shapes", "concurrency", "sync", "knee", "p95"], watch: "Triton's ONNX auto-complete adds a batcher if max_batch_size > 1 — “off” must be max_batch_size: 1.", notes: "LLM servers (vLLM, TensorRT-LLM) use continuous batching: requests join and leave between every token step." });
+add({ id: "throughput", layer: "meas", title: "Throughput", lede: "Completed work per second: images per second here, tokens per second for LLMs.", visual: () => V.throughput(),
+  what: "The capacity measure: how many requests one GPU can satisfy. Divide cost per GPU-hour by it to get cost per request.",
+  demo: "One L4 went from 500 img/s (4 servers) to 865 (1 server, batching) with the same hardware.", links: ["little", "knee", "p95", "utilization"], watch: "Throughput without a latency target is meaningless: you can always buy throughput with latency.", notes: "Put the cost math on screen if the audience is commercial: same GPU, 1.7× the work." });
+add({ id: "p95", layer: "meas", title: "p95 latency", lede: "95% of requests finish faster than this. It describes the slow tail users actually notice.", visual: () => V.p95(),
+  what: "Percentiles of the latency distribution: p50 (median), p95, p99. Service-level objectives are written on tails, not averages.",
+  demo: "Act 2 on the CUDA provider: p50 5.7 ms but p95 123 ms (L4) — the re-tuning stalls only showed in the tail.", links: ["throughput", "batching", "cudnn", "knee"], watch: "Averaging percentiles across clients is an approximation (our tables do it per client, then average). Merge raw latencies when precision matters.", notes: "If the audience remembers one metric from this deck, make it p95-at-target-throughput." });
+add({ id: "utilization", layer: "meas", title: "Utilization", lede: "A family of “how busy” numbers — time, width, memory. None of them is efficiency.", visual: () => V.utilization(),
+  what: "Utilization describes how much of a resource is in use. Efficiency is useful work per resource. They can move in opposite directions.",
+  demo: "L4, Act 1: utilization fell (71% → 55%) while throughput rose (388 → 500 img/s). Laptop: it rose.",
+  links: ["dcgm", "throughput", "timeslice", "gpu"], watch: "Don't right-size or chargeback GPUs on util alone. Combine with throughput and memory.", notes: "Ties back to lesson 4 in demo-gpu-operator: util ≠ efficiency." });
+add({ id: "knee", layer: "meas", title: "The knee", lede: "The point on the throughput–latency curve where adding load stops adding throughput.", visual: () => V.knee(),
+  what: "Below the knee, more concurrency → more throughput at little latency cost. Above it, the GPU is full and requests only queue (Little's Law: latency rises with load).",
+  demo: "Knee ≈ 10–13 in flight on the L4 (1,263 img/s), ≈ 7–10 on the RTX 4060 (779 img/s). Without batching both flatten at ~510 img/s from 4 in flight.",
+  links: ["concurrency", "little", "batching", "gpu"], watch: "The knee moves with the model, the GPU, the batch settings and precision — re-measure whenever any of them change.", notes: "Run make sweep live if you have time: the table is built in ~3 minutes." });
+add({ id: "recap", layer: "rel", title: "One picture to remember", lede: "Concurrency feeds the queue, the queue feeds batches, batches fill the GPU's width — if every layer cooperates.", visual: () => V.chain(),
+  what: "<ul><li>Copies of a model cost memory, not throughput.</li><li>Batch size is set by concurrency.</li><li>Backends must handle changing shapes.</li><li>Judge by throughput at a p95 target, not by util.</li></ul>",
+  demo: "Same GPU, same model, same clients: 1.7–1.9× the work in a quarter of the memory.", links: ["stack", "little", "knee"], watch: "Next: LLMs, where every token is a new step and batching becomes continuous.", notes: "Hand back to the walkthrough deck or into the vLLM material." });
+
+const BY = Object.fromEntries(S.map((s, i) => [s.id, i]));
+let idx = BY[(location.hash.match(/c=([\w]+)/) || [])[1]] ?? 0;
+
+function chipFor(id) { const s = S[BY[id]]; return s ? `<button class="chip" data-go="${id}">${s.title.replace(/:.*$/, "")}</button>` : ""; }
+function renderMap() {
+  const order = ["work", "srv", "rt", "share", "hw"], inLayer = l => S.filter(s => s.layer === l && !s.map);
+  const bands = order.map(l => `<div class="band" style="border-left-color:${LAYERS[l].color}"><div><div class="name" style="color:${LAYERS[l].color}">${LAYERS[l].name}</div><div class="desc">${LAYERS[l].desc}</div></div>
+    <div class="items">${inLayer(l).map(s => `<button class="term" data-go="${s.id}">${s.title.replace(/:.*$/, "")}</button>`).join("")}</div></div>`).join("");
+  const side = `<div class="side"><div class="name" style="font-size:13px;text-transform:uppercase;letter-spacing:.12em;font-weight:600">Measurements</div><div class="desc" style="font-size:12px;color:var(--muted)">how we judge every layer</div>${inLayer("meas").map(s => `<button class="term" data-go="${s.id}">${s.title}</button>`).join("")}</div>`;
+  const rel = `<div class="rel"><span class="lbl">How it fits together:</span>${inLayer("rel").filter(s => s.id !== "title").map(s => `<button class="chip" data-go="${s.id}">${s.title}</button>`).join("")}</div>`;
+  return `<div class="titles"><div class="kicker">Concept map</div><h1>Every term lives on a layer</h1><p class="lede">Top: who sends work. Bottom: the silicon. Right: how we judge it. Click any term.</p></div><div class="map"><div class="bands">${bands}</div>${side}${rel}</div>`;
+}
+function card(cls, t, html) { return html ? `<div class="card ${cls}"><h3>${t}</h3><p>${html}</p></div>` : ""; }
+function render() {
+  idx = Math.max(0, Math.min(S.length - 1, idx));
+  const s = S[idx], L = LAYERS[s.layer], m = document.getElementById("main");
+  const tag = document.getElementById("tag"); tag.textContent = L.name; tag.style.background = L.color;
+  if (s.map) { m.className = "wide"; m.innerHTML = renderMap(); }
+  else {
+    m.className = "";
+    const demo = typeof s.demo === "function" ? s.demo() : s.demo;
+    m.innerHTML = `<div class="titles"><div class="kicker">${idx + 1} / ${S.length}</div><h1>${s.title}</h1><p class="lede">${s.lede}</p></div>
+      <div class="stage">${s.visual ? s.visual() : ""}</div>
+      <div class="cards">${card("what", "What it is", s.what)}${card("demo", "In our demo", demo)}${card("links", "Connects to", (s.links || []).map(chipFor).join(""))}${card("watch", "Watch out", s.watch)}</div>`;
+  }
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { idx = BY[b.dataset.go]; render(); });
+  document.getElementById("notes").innerHTML = `<b>Presenter notes · </b>${s.notes || ""}`;
+  document.getElementById("dots").innerHTML = S.map((x, i) => `<button class="dot ${i < idx ? "done" : i === idx ? "current" : ""}" data-i="${i}" title="${x.title}"></button>`).join("");
+  document.querySelectorAll(".dot").forEach(d => d.onclick = () => { idx = +d.dataset.i; render(); });
+  history.replaceState(null, "", `#c=${s.id}`);
+}
+document.getElementById("prev").onclick = () => { idx--; render(); };
+document.getElementById("next").onclick = () => { idx++; render(); };
+document.getElementById("mapbtn").onclick = () => { idx = BY.map; render(); };
+document.addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { idx++; render(); e.preventDefault(); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { idx--; render(); }
+  else if (e.key.toLowerCase() === "m") { idx = BY.map; render(); }
+  else if (e.key.toLowerCase() === "n") document.getElementById("notes").classList.toggle("show");
+});
+render();
+Ask.init({
+  deck: "AI inference concepts (Act 1 / Act 2 demos: GPU Operator time-slicing, Triton dynamic batching, ResNet-50 on an NVIDIA L4 and an RTX 4060 Laptop)",
+  slides: () => S.map(s => ({ id: s.id, title: s.title,
+    text: [s.lede, s.what && "What it is: " + Ask.plain(s.what), s.demo && "In our demo: " + Ask.plain(typeof s.demo === "function" ? s.demo() : s.demo),
+           s.watch && "Watch out: " + Ask.plain(s.watch), s.notes && "Presenter notes: " + Ask.plain(s.notes),
+           s.links && "Connects to: " + s.links.join(", ")].filter(Boolean).join("\n") })),
+  faq: window.FAQ || [],
+  data: window.DATA,
+  go: id => { if (id in BY) { idx = BY[id]; render(); } },
+  current: () => ({ id: S[idx].id, title: S[idx].title }),
+});
+</script>
+</body>
+</html>

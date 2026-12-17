@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four clients, one GPU — a live walkthrough</title>
+
+<script src="data.js"></script>
+<script src="../inference-concepts/faq.js"></script>
+<script src="../shared/ask.js"></script>
+<link rel="stylesheet" href="../shared/ask.css">
+<style>
+  /* SUSE font from ../../brand (local brand kit) */
+  @font-face { font-family: "SUSE"; font-weight: 300; src: url("../../brand/font/SUSE Font/SUSE-Light.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 400; src: url("../../brand/font/SUSE Font/SUSE-Regular.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 400; font-style: italic; src: url("../../brand/font/SUSE Font/SUSE-RegularItalic.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 500; src: url("../../brand/font/SUSE Font/SUSE-Medium.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 600; src: url("../../brand/font/SUSE Font/SUSE-SemiBold.otf") format("opentype"); }
+  @font-face { font-family: "SUSE"; font-weight: 700; src: url("../../brand/font/SUSE Font/SUSE-Bold.otf") format("opentype"); }
+  @font-face { font-family: "SUSE Mono"; font-weight: 400; src: url("../../brand/font/SUSE monospace font/SUSEMono-Regular.otf") format("opentype"); }
+  @font-face { font-family: "SUSE Mono"; font-weight: 600; src: url("../../brand/font/SUSE monospace font/SUSEMono-SemiBold.otf") format("opentype"); }
+  /* Core palette from brand/colors/colors.css; tints (pine-2/3, blue-6, persimmon-1, fog-6)
+     from the brand kit's earlier tint export, for surfaces and text on dark backgrounds. */
+  :root {
+    --pine: #0C322C; --pine-2: #01564a; --pine-3: #008878;
+    --jungle: #30BA78; --mint: #90EBCD; --waterhole: #2453FF; --midnight: #192072;
+    --persimmon: #FE7C3F;
+    --fog: #efefef; --white: #fff; --ink: #1d1d1d; --muted: #bababa; /* fog-6 */
+    --font: "SUSE", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "SUSE Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--pine); color: var(--fog); font-family: var(--font); }
+  body { display: grid; grid-template-rows: auto 1fr auto; min-height: 100vh; }
+
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid var(--pine-3); }
+  .logo { height: 34px; display: block; }
+  .wordmark { font-weight: 700; font-size: 26px; letter-spacing: .04em; color: var(--white); }
+  .brand { font-weight: 700; letter-spacing: .02em; color: var(--jungle); }
+  .act { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+  .chips { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--pine-3); color: var(--mint); }
+  .chip.on { background: var(--jungle); color: var(--pine); border-color: var(--jungle); cursor: default; }
+  .chip.target { cursor: pointer; }
+  .chip.target:not(.on):hover { border-color: var(--jungle); }
+
+  main { padding: 22px 32px 8px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 18px 28px; }
+  .titles { grid-column: 1 / -1; }
+  .step-no { font-family: var(--mono); color: var(--jungle); font-size: 14px; }
+  h1 { margin: 4px 0 6px; font-size: clamp(24px, 2.6vw, 38px); font-weight: 600; line-height: 1.15; color: var(--white); }
+  .lede { margin: 0; font-size: clamp(15px, 1.2vw, 19px); font-weight: 300; color: var(--fog); max-width: 75ch; }
+
+  .stage { background: var(--pine-2); border-radius: 14px; padding: 10px; min-height: 360px; display: flex; align-items: center; }
+  .stage svg { width: 100%; height: auto; display: block; }
+
+  .cards { display: grid; grid-template-rows: repeat(4, auto); gap: 10px; align-content: start; }
+  .card { background: var(--pine-2); border-radius: 12px; padding: 12px 16px; border-left: 4px solid var(--pine-3); }
+  .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+  .card p, .card li { margin: 0; font-size: 15px; line-height: 1.45; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card.expected { border-left-color: var(--waterhole); } .card.expected h3 { color: #81aefc; }
+  .card.observed { border-left-color: var(--jungle); }   .card.observed h3 { color: var(--jungle); }
+  .card.why      { border-left-color: var(--mint); }     .card.why h3 { color: var(--mint); }
+  .card.next     { border-left-color: var(--persimmon); } .card.next h3 { color: var(--persimmon); }
+  .card.surprise { border-left-color: var(--persimmon); background: #47190d; }
+  .big { font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--white); }
+  .delta-good { color: var(--jungle); font-weight: 600; } .delta-bad { color: var(--persimmon); font-weight: 600; }
+  .pending { color: var(--muted); font-style: italic; }
+  table.mini { border-collapse: collapse; font-family: var(--mono); font-size: 13px; width: 100%; }
+  table.mini th, table.mini td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--pine-3); }
+  table.mini th:first-child, table.mini td:first-child { text-align: left; }
+  table.mini th { color: var(--muted); font-weight: 400; }
+
+  footer { display: flex; align-items: center; gap: 14px; padding: 10px 32px 16px; }
+  .dots { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dot { width: 26px; height: 6px; border-radius: 3px; background: var(--pine-3); cursor: pointer; border: 0; padding: 0; }
+  .dot.done { background: var(--jungle); opacity: .55; } .dot.current { background: var(--jungle); opacity: 1; }
+  .nav { margin-left: auto; display: flex; gap: 8px; }
+  button.nav-btn { font-family: var(--font); font-size: 14px; background: transparent; color: var(--fog); border: 1px solid var(--pine-3); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+  button.nav-btn:hover { border-color: var(--jungle); color: var(--white); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .notes { position: fixed; left: 32px; right: 32px; bottom: 58px; background: var(--fog); color: var(--ink); border-radius: 12px; padding: 14px 18px; font-size: 15px; line-height: 1.5; box-shadow: 0 10px 40px rgba(0,0,0,.4); display: none; max-height: 40vh; overflow: auto; }
+  .notes.show { display: block; }
+  .notes b { color: var(--pine); }
+  .stamp { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="../../brand/logos/SUSE Primary Logo/SUSE_Logo-hor_L_Green-White-neg_sRGB.svg" alt="SUSE" onerror="this.outerHTML='<span class=&quot;wordmark&quot;>SUSE</span>'">
+  <span class="brand">AI inference</span>
+  <span class="act" id="act"></span>
+  <div class="chips" id="chips"></div>
+  <a class="chip" href="../inference-concepts/index.html" style="text-decoration:none">Concepts ↗</a>
+</header>
+
+<main>
+  <div class="titles">
+    <div class="step-no" id="stepno"></div>
+    <h1 id="title"></h1>
+    <p class="lede" id="lede"></p>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="cards" id="cards"></div>
+</main>
+
+<div class="notes" id="notes"></div>
+<footer>
+  <div class="dots" id="dots"></div>
+  <span class="hint">← → step · N notes · T switch GPU · / ask</span>
+  <span class="stamp" id="stamp"></span>
+  <div class="nav">
+    <button class="nav-btn" id="prev">← Back</button>
+    <button class="nav-btn" id="next">Next →</button>
+  </div>
+</footer>
+
+<script>
+const D = window.DATA || { targets: {}, gpus: {}, investigation: {} };
+let target = (location.hash.match(/t=(\w+)/) || [])[1] || "aws";
+let idx = +((location.hash.match(/s=(\d+)/) || [])[1] || 0);
+
+// ---------- data helpers ----------
+const T = () => D.targets[target] || {};
+const G = () => D.gpus[target] || { name: "GPU", mem_mib: 24000, where: "" };
+const row = (set, phase) => { const s = T()[set]; return s && s.rows.find(r => r.phase === phase); };
+const fmt = (v, d = 0) => v == null || v === "n/a" ? "—" : (+v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d });
+const ratio = (a, b) => (a && b) ? (b / a) : null;
+const x = (r, good) => r == null ? "—" : `<span class="${good ? "delta-good" : "delta-bad"}">${r.toFixed(2)}×</span>`;
+const pending = (what) => `<span class="pending">Not measured yet on ${G().name}: ${what}</span>`;
+
+// ---------- the resource view (SVG) ----------
+// spec: { clients, servers, timeslice, queue, batch, copies, memMiB, throughput, warn, label }
+function scene(s) {
+  const W = 900, H = 430, gx = 300, gy = 36, gw = 570, gh = 340;
+  const C = { pine: "#0C322C", lane: "#01564a", jungle: "#30BA78", mint: "#90EBCD", water: "#2453FF", pers: "#FE7C3F", fog: "#efefef", muted: "#bababa", line: "#008878" };
+  let o = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="SUSE, system-ui, sans-serif">`;
+  o += `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${C.muted}"/></marker>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="${C.pers}" opacity=".18"/></pattern></defs>`;
+  // GPU
+  o += `<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" rx="14" fill="${C.pine}" stroke="${C.jungle}" stroke-width="2"/>`;
+  o += `<text x="${gx + 16}" y="${gy + 26}" fill="${C.jungle}" font-size="16" font-weight="700">${G().name}</text>`;
+  o += `<text x="${gx + 16}" y="${gy + 44}" fill="${C.muted}" font-size="12">${G().where}${s.label ? " · " + s.label : ""}</text>`;
+  if (s.throughput != null) o += `<text x="${gx + gw - 16}" y="${gy + 30}" fill="${C.fog}" font-size="22" font-weight="700" text-anchor="end" font-family="SUSE Mono, monospace">${fmt(s.throughput)} img/s</text>`;
+  // clients
+  const n = s.clients || 0, cy0 = gy + 40, span = gh - 80;
+  const cys = [...Array(n)].map((_, i) => n === 1 ? gy + gh / 2 : cy0 + i * span / (n - 1));
+  // servers
+  const m = s.servers || 0, inner = { x: gx + 20, y: gy + 64, w: gw - 40, h: gh - 140 };
+  const sh = m ? (inner.h - (m - 1) * 8) / m : 0;
+  const srv = [...Array(m)].map((_, i) => ({ x: inner.x + (s.queue ? 150 : 0), y: inner.y + i * (sh + 8), w: inner.w - (s.queue ? 150 : 0), h: sh }));
+  if (s.timeslice && m > 1) o += `<rect x="${inner.x - 6}" y="${inner.y - 6}" width="${inner.w + 12}" height="${inner.h + 12}" rx="10" fill="url(#hatch)" stroke="${C.pers}" stroke-dasharray="5 4"/><text x="${inner.x + inner.w}" y="${inner.y + inner.h + 22}" fill="${C.pers}" font-size="12" text-anchor="end">time-sliced: one server on the GPU at a time</text>`;
+  srv.forEach((r, i) => {
+    o += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8" fill="${C.lane}" stroke="${C.line}"/>`;
+    o += `<text x="${r.x + 12}" y="${r.y + Math.min(22, r.h / 2 + 5)}" fill="${C.fog}" font-size="${m > 2 ? 12 : 14}">Triton server ${m > 1 ? i + 1 : ""}</text>`;
+    const mw = 120, mh = Math.min(34, r.h - 12);
+    o += `<rect x="${r.x + r.w - mw - 10}" y="${r.y + (r.h - mh) / 2}" width="${mw}" height="${mh}" rx="6" fill="${C.mint}"/>`;
+    o += `<text x="${r.x + r.w - mw / 2 - 10}" y="${r.y + r.h / 2 + 4}" fill="${C.pine}" font-size="12" font-weight="600" text-anchor="middle">ResNet-50 copy</text>`;
+  });
+  // queue + batcher
+  if (s.queue && m === 1) {
+    const qx = inner.x, qy = inner.y + 10, qh = inner.h - 20;
+    o += `<rect x="${qx}" y="${qy}" width="130" height="${qh}" rx="8" fill="none" stroke="${C.water}" stroke-dasharray="4 3"/>`;
+    o += `<text x="${qx + 65}" y="${qy + 18}" fill="#81aefc" font-size="12" text-anchor="middle">queue</text>`;
+    const k = Math.max(1, Math.round(s.batch || 1));
+    for (let i = 0; i < k; i++) o += `<rect x="${qx + 25 + (i % 4) * 22}" y="${qy + qh / 2 - 10 + Math.floor(i / 4) * 24}" width="16" height="16" rx="3" fill="${C.water}"/>`;
+    o += `<text x="${qx + 65}" y="${qy + qh - 12}" fill="${C.fog}" font-size="12" text-anchor="middle">${s.batch ? "batch ≈ " + fmt(s.batch, 1) : "batch of 1"}</text>`;
+    o += `<line x1="${qx + 130}" y1="${qy + qh / 2}" x2="${srv[0].x - 2}" y2="${qy + qh / 2}" stroke="${C.water}" stroke-width="2" marker-end="url(#ar)"/>`;
+  }
+  // arrows client -> server/queue
+  cys.forEach((cy, i) => {
+    o += `<circle cx="60" cy="${cy}" r="20" fill="${C.lane}" stroke="${C.mint}"/><text x="60" y="${cy + 5}" fill="${C.fog}" font-size="13" text-anchor="middle">C${i + 1}</text>`;
+    const tgt = s.queue ? { x: inner.x, y: inner.y + inner.h / 2 } : (srv[i] || srv[0]) ? { x: (srv[i] || srv[0]).x, y: (srv[i] || srv[0]).y + (srv[i] || srv[0]).h / 2 } : { x: gx, y: gy + gh / 2 };
+    o += `<path d="M82,${cy} C${(82 + tgt.x) / 2},${cy} ${(82 + tgt.x) / 2},${tgt.y} ${tgt.x - 4},${tgt.y}" fill="none" stroke="${C.muted}" stroke-width="1.5" marker-end="url(#ar)"/>`;
+  });
+  const cap = s.caption || (n ? ["each client waits", "for its answer"] : []);
+  cap.forEach((t, i) => { o += `<text x="60" y="${gy + gh + 30 + i * 15}" fill="${C.muted}" font-size="12" text-anchor="middle">${t}</text>`; });
+  // memory bar
+  const bx = gx + 20, by = gy + gh - 52, bw = gw - 40, bh = 20, total = G().mem_mib;
+  o += `<text x="${bx}" y="${by - 8}" fill="${C.muted}" font-size="12">GPU memory${s.memMiB ? ": " + fmt(s.memMiB) + " MiB of " + fmt(total) : ""}</text>`;
+  o += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="5" fill="${C.lane}"/>`;
+  if (s.memMiB) {
+    const copies = s.copies || 1, used = Math.min(1, s.memMiB / total) * bw, seg = used / copies;
+    for (let i = 0; i < copies; i++) o += `<rect x="${bx + i * seg}" y="${by}" width="${Math.max(2, seg - 2)}" height="${bh}" rx="4" fill="${C.mint}"/>`;
+  }
+  if (s.warn) o += `<g><rect x="${gx + gw - 250}" y="${gy + 56}" width="234" height="44" rx="8" fill="${C.pers}"/><text x="${gx + gw - 133}" y="${gy + 83}" fill="${C.pine}" font-size="14" font-weight="700" text-anchor="middle">${s.warn}</text></g>`;
+  return o + `</svg>`;
+}
+
+// ---------- the story ----------
+const A1 = p => row("act1", p), A2 = p => row("act2", p), AC = p => row("act2_cuda", p);
+const STEPS = [
+  {
+    act: "Prologue", title: "One GPU is a resource. Who gets to use it, and how well?",
+    lede: "Four applications each need image classification. We have one GPU. Everything that follows is about how inference software turns that one resource into answers.",
+    scene: () => scene({ clients: 4, servers: 0, label: "idle" }),
+    expected: "Kubernetes and the GPU Operator make the GPU a schedulable resource: a pod asks for <code>nvidia.com/gpu: 1</code> and gets it.",
+    observed: () => `The same story runs on two very different GPUs: <b>${D.gpus.aws?.name}</b> (24 GB, cloud) and <b>${D.gpus.laptop?.name}</b> (8 GB, laptop). Press <b>T</b> to switch.`,
+    why: "Data-center inference is shared: many clients, few accelerators. The question is never “does it run?” but “how much useful work per GPU?”",
+    next: "Start with the simplest design anyone would try: give every client its own server.",
+    notes: "Set the frame: we care about resources (GPU compute time, GPU memory, latency budget). The same workload, ResNet-50 image classification, is used throughout so only the architecture changes."
+  },
+  {
+    act: "Act 1 · baseline", title: "One client, one server: the GPU is mostly waiting",
+    lede: "A single client sends one image, waits for the answer, then sends the next. One Triton server, one copy of the model.",
+    scene: () => { const a = A1("A"); return scene({ clients: 1, servers: 1, copies: 1, memMiB: a?.fb_used_mib, throughput: a?.total_img_s, label: "1 server" }); },
+    expected: "A modern GPU should be busy. One request at a time is the lightest possible load.",
+    observed: () => { const a = A1("A"); return a ? `<span class="big">${fmt(a.total_img_s, 1)} img/s</span> · ${fmt(a.p50_ms, 2)} ms per image · GPU memory ${fmt(a.fb_used_mib)} MiB · utilization ${fmt(a.gpu_util_pct)}%` : pending("make act1"); },
+    why: "One image is a tiny amount of work for a GPU. Between requests the GPU idles while the answer travels back and the next request arrives.",
+    next: "We have spare GPU capacity. Can more servers use it?",
+    notes: "Utilization here is the DCGM “time a kernel was running” metric. Even at its best it does not say how much of the GPU's parallel hardware is in use."
+  },
+  {
+    act: "Act 1 · four copies", title: "Four clients, four servers, one time-sliced GPU",
+    lede: "Time-slicing lets one physical GPU appear as four. Each client gets its own server, each server loads its own copy of the model.",
+    scene: () => { const b = A1("B"); return scene({ clients: 4, servers: 4, timeslice: true, copies: 4, memMiB: b?.fb_used_mib, throughput: b?.total_img_s, label: "4 servers" }); },
+    expected: "Naively: 4 servers × the baseline ≈ 4× the throughput. Ask the room to predict before revealing.",
+    observed: () => { const a = A1("A"), b = A1("B"); return (a && b) ? `<table class="mini"><tr><th></th><th>1 server</th><th>4 servers</th><th>change</th></tr>
+      <tr><td>total img/s</td><td>${fmt(a.total_img_s)}</td><td>${fmt(b.total_img_s)}</td><td>${x(ratio(a.total_img_s, b.total_img_s), true)}</td></tr>
+      <tr><td>ms per image</td><td>${fmt(a.p50_ms, 1)}</td><td>${fmt(b.p50_ms, 1)}</td><td>${x(ratio(a.p50_ms, b.p50_ms), false)}</td></tr>
+      <tr><td>GPU memory MiB</td><td>${fmt(a.fb_used_mib)}</td><td>${fmt(b.fb_used_mib)}</td><td>${x(ratio(a.fb_used_mib, b.fb_used_mib), false)}</td></tr></table>` : pending("make act1"); },
+    why: "Time-slicing shares the GPU by taking turns, not by working in parallel. Every server still sends one image at a time, so the GPU runs four streams of tiny jobs — plus context switches — and every copy of the model costs memory.",
+    next: "Stop copying the model. Serve all four clients from ONE server and let it combine their requests.",
+    notes: "Headline: ~4× the memory for a small throughput gain, and each client got ~3× slower. On an 8 GB laptop GPU, four copies of a large model would not even fit."
+  },
+  {
+    act: "Act 1 · side note", title: "GPU utilization is not GPU efficiency",
+    lede: "Watch the utilization number between the two phases.",
+    scene: () => { const b = A1("B"); return scene({ clients: 4, servers: 4, timeslice: true, copies: 4, memMiB: b?.fb_used_mib, label: "utilization " + fmt(A1("A")?.gpu_util_pct) + "% → " + fmt(b?.gpu_util_pct) + "%" }); },
+    expected: "More servers doing more work → utilization goes up.",
+    observed: () => { const a = A1("A"), b = A1("B"); return (a && b) ? `Utilization went from <span class="big">${fmt(a.gpu_util_pct)}%</span> to <span class="big">${fmt(b.gpu_util_pct)}%</span> while throughput changed ${x(ratio(a.total_img_s, b.total_img_s), true)}.` : pending("make act1"); },
+    why: "DCGM's GPU_UTIL counts the fraction of time <i>any</i> kernel is running, sampled coarsely. It says nothing about how many of the GPU's cores are busy, and context switching muddies it further.",
+    next: "Measure work done (images per second, latency), not busy-ness. Then move to Act 2.",
+    notes: "Results differ by GPU: on the laptop utilization went up, on the L4 it went down. Both are consistent with “utilization is a poor gauge of efficiency”."
+  },
+  {
+    act: "Act 2 · the plan", title: "One server, one model copy, and a dynamic batcher",
+    lede: "Requests wait in a queue for a moment. The batcher sends whatever has arrived to the GPU as one batch.",
+    scene: () => scene({ clients: 4, servers: 1, queue: true, batch: 4, copies: 1, label: "theory" }),
+    expected: "A GPU processes a batch of 4 images in far less than 4× the time of one. Fewer, bigger jobs → several times the throughput, with ¼ of the memory.",
+    observed: () => { const f = D.investigation?.fixed_batch?.cuda_exhaustive; return f ? `Backend alone (fixed batch sizes): batch 1 → ${f[0].ms} ms, batch 4 → ${f[2].ms} ms. Four images cost about <b>2×</b> one image, not 4×.` : pending("investigation"); },
+    why: "GPUs are wide: thousands of cores that a single small image cannot fill. Batching fills them.",
+    next: "Run it: same four clients, one server, batching on.",
+    notes: "This is the theory slide from the curriculum. Keep the expectation explicit so the next slide lands."
+  },
+  {
+    act: "Act 2 · what actually happened", title: "Batching on… and throughput collapsed",
+    lede: "The same four clients with batching on, still using Act 1's backend (ONNX Runtime's CUDA provider).",
+    scene: () => { const r = AC("on"); return scene({ clients: 4, servers: 1, queue: true, batch: r?.avg_batch || 2, copies: 1, memMiB: r?.fb_used_mib, throughput: r?.total_img_s ?? D.investigation?.mixed_c4?.cuda, warn: "re-tunes on every batch-size change", label: "ONNX Runtime CUDA" }); },
+    expected: "Several times Act 1's throughput.",
+    observed: () => { const s = D.investigation?.cuda_mixed_batch_stats; const r = AC("on");
+      const a = A1("A"), off = AC("off");
+      const head = target === "aws"
+        ? `First run: <span class="big">${fmt(D.investigation?.mixed_c4?.cuda)} img/s</span>, about 10× <i>worse</i> than one Act 1 server (${fmt(a?.total_img_s)}).` +
+          (r ? ` Rerun: ${fmt(r.total_img_s)} img/s with p95 ${fmt(r.p95_ms)} ms, still below batching <i>off</i> (${fmt(off?.total_img_s)} img/s).` : "")
+        : (r ? `<span class="big">${fmt(r.total_img_s)} img/s</span> with batching on, against ${fmt(off?.total_img_s)} img/s with it off: ${x(ratio(off?.total_img_s, r.total_img_s), false)}. p95 ${fmt(r.p95_ms)} ms.` : pending("ACCEL=cuda make act2"));
+      return head + (target === "aws" && s ? `<table class="mini"><tr><th>batch size</th><th>runs</th><th>avg GPU time</th></tr>${s.map(b => `<tr><td>${b.batch}</td><td>${fmt(b.runs)}</td><td>${b.avg_ms} ms</td></tr>`).join("")}</table>` : ""); },
+    why: "Whenever the batch size changes, this backend re-benchmarks its cuDNN convolution algorithms (about 60 ms on the L4) and only remembers the last shape. A dynamic batcher changes the batch size constantly. Act 1 never noticed: every batch there was 1.",
+    next: "Keep the batching, change the backend: TensorRT builds an engine for a range of batch sizes once, at load time.",
+    notes: "Great teaching moment: an optimization at one layer (the server's batcher) collided with a default at another layer (the backend's autotuning). The per-batch-size table comes straight from Triton's statistics API."
+  },
+  {
+    act: "Act 2 · hidden default", title: "“Batching off” wasn't off",
+    lede: "We removed dynamic_batching from the model config. Triton put it back.",
+    scene: () => scene({ clients: 4, servers: 1, queue: true, batch: 2, copies: 1, label: "auto-completed config" }),
+    expected: "No dynamic_batching block → every request runs alone.",
+    observed: () => `The live config showed <code>dynamic_batching { max_queue_delay_microseconds: 0, preferred_batch_size: [8] }</code> — added by the ONNX backend's config auto-complete, because max_batch_size was 8.`,
+    why: "Auto-complete fills in what you leave out, including a batcher. To truly turn batching off, set <code>max_batch_size: 1</code>.",
+    next: "Re-run Act 2 with TensorRT, with “off” meaning max_batch_size 1.",
+    notes: "Lesson for operators: always read the config the server is actually using (GET /v2/models/&lt;name&gt;/config), not the file you wrote."
+  },
+  {
+    act: "Act 2 · with TensorRT", title: "One server, one copy, batching on",
+    lede: "Same four clients, same model. Backend: ONNX Runtime with TensorRT. Only the batching setting changes between phases.",
+    scene: () => { const r = A2("on"); return scene({ clients: 4, servers: 1, queue: true, batch: r?.avg_batch || 2, copies: 1, memMiB: r?.fb_used_mib, throughput: r?.total_img_s, label: "TensorRT" }); },
+    expected: "Higher throughput than Act 1's four servers, from a quarter of the memory.",
+    observed: () => { const off = A2("off"), on = A2("on"), b = A1("B"); if (!on) return pending("make act2");
+      return `<table class="mini"><tr><th></th><th>Act 1: 4 servers</th><th>Act 2: off</th><th>Act 2: on</th></tr>
+      <tr><td>total img/s</td><td>${fmt(b?.total_img_s)}</td><td>${fmt(off?.total_img_s)}</td><td>${fmt(on.total_img_s)}</td></tr>
+      <tr><td>ms per image (p50)</td><td>${fmt(b?.p50_ms, 1)}</td><td>${fmt(off?.p50_ms, 1)}</td><td>${fmt(on.p50_ms, 1)}</td></tr>
+      <tr><td>avg batch</td><td>1</td><td>${fmt(off?.avg_batch, 2)}</td><td>${fmt(on.avg_batch, 2)}</td></tr>
+      <tr><td>GPU memory MiB</td><td>${fmt(b?.fb_used_mib)}</td><td>${fmt(off?.fb_used_mib)}</td><td>${fmt(on.fb_used_mib)}</td></tr></table>`; },
+    why: "One model copy instead of four frees memory. Batching lets one GPU pass serve several clients at once.",
+    next: "Why is the average batch only about 2? Look at the clients.",
+    notes: "Compare the ‘on’ column with Act 1. Mention the TensorRT engine is built once at load (~15 s on the L4) and cached."
+  },
+  {
+    act: "Act 2 · the ceiling", title: "Four patient clients can never make a big batch",
+    lede: "Each client waits for its answer before sending the next image. At most four requests are ever in the queue.",
+    scene: () => { const r = A2("on"); return scene({ clients: 4, servers: 1, queue: true, batch: r?.avg_batch || 2, copies: 1, label: "≤ 4 requests in flight" }); },
+    expected: "Batches of 4–8, as the batcher is configured to prefer.",
+    observed: () => { const r = A2("on"); return r ? `Average batch <span class="big">${fmt(r.avg_batch, 2)}</span>. The clients arrive out of step, so the batcher usually finds 1–3 requests waiting.` : pending("make act2"); },
+    why: "Batch size is bounded by concurrency: how many requests are in flight at once. Four synchronous clients = at most 4, and in practice fewer.",
+    next: "Raise the concurrency and watch where throughput stops growing: the knee.",
+    notes: "This is the honest caveat: Act 2's gain here is real but capped by the workload, not by Triton."
+  },
+  {
+    act: "Act 2 · waiting costs latency", title: "A batcher that waits too long",
+    lede: "With ONE client there is never anyone to batch with. What does waiting for a batch cost?",
+    scene: () => { const r = A2("wait1"); return scene({ clients: 1, servers: 1, queue: true, batch: 1, copies: 1, throughput: r?.total_img_s, label: "max_queue_delay 20 ms" }); },
+    expected: "Waiting a little longer forms bigger batches → more throughput.",
+    observed: () => { const g = A2("on1"), w = A2("wait1"); return (g && w) ? `<table class="mini"><tr><th>1 client</th><th>img/s</th><th>p50 ms</th></tr><tr><td>waits 0.5 ms</td><td>${fmt(g.total_img_s)}</td><td>${fmt(g.p50_ms, 2)}</td></tr><tr><td>waits 20 ms</td><td>${fmt(w.total_img_s)}</td><td>${fmt(w.p50_ms, 2)}</td></tr></table>` : pending("make act2"); },
+    why: "The queue delay is latency you add on purpose. It only pays off when other requests arrive during the wait.",
+    next: "Tune the delay to the traffic you actually have. The sweep shows where batching pays.",
+    notes: "This is the batching trade-off in one table: throughput vs latency, governed by load."
+  },
+  {
+    act: "Lesson 3 · the knee", title: "More requests in flight: where batching pays",
+    lede: "One client keeps 1 to 16 requests in flight. Same server, batching off vs on.",
+    scene: () => { const sw = T().sweep; const top = sw && sw.rows.filter(r => r.batching === "on").sort((a, b) => b.img_s - a.img_s)[0];
+      return scene({ clients: 1, servers: 1, queue: true, batch: 8, copies: 1, memMiB: A2("on")?.fb_used_mib, throughput: top?.img_s, label: "concurrency sweep", caption: ["up to 16 requests", "in flight"] }); },
+    expected: "Throughput climbs with concurrency until the GPU is full; past that, only latency grows.",
+    observed: () => { const sw = T().sweep; if (!sw) return pending("make sweep"); const cs = [...new Set(sw.rows.map(r => r.concurrency))].sort((a, b) => a - b);
+      const g = (m, c, k) => sw.rows.find(r => r.batching === m && r.concurrency === c)?.[k];
+      return `<table class="mini"><tr><th>in flight</th><th>off img/s</th><th>on img/s</th><th>on p95 ms</th></tr>${cs.map(c => `<tr><td>${c}</td><td>${fmt(g("off", c, "img_s"))}</td><td>${fmt(g("on", c, "img_s"))}</td><td>${fmt(g("on", c, "p95_ms"), 1)}</td></tr>`).join("")}</table>`; },
+    why: "Batching needs a queue to draw from. The knee is where the GPU is full: beyond it, extra requests only wait.",
+    next: "Pick settings at the knee for your latency budget. Then: LLMs batch differently — continuous batching (vLLM).",
+    notes: "Point at the row where ‘on’ stops rising and p95 starts climbing."
+  },
+  {
+    act: "Recap", title: "Three resources, one lesson",
+    lede: "GPU memory, GPU compute time, and the latency budget are the resources an inference platform trades.",
+    scene: () => { const r = A2("on"); return scene({ clients: 4, servers: 1, queue: true, batch: r?.avg_batch || 2, copies: 1, memMiB: r?.fb_used_mib, throughput: r?.total_img_s, label: "one server, batching, TensorRT" }); },
+    expected: "<ul><li>Copies of a model cost memory, not throughput.</li><li>Batching turns idle GPU width into throughput.</li><li>Batching needs concurrency, and a backend that tolerates changing shapes.</li></ul>",
+    observed: () => { const b = A1("B"), on = A2("on"); return (b && on) ? `Act 1 → Act 2: throughput ${x(ratio(b.total_img_s, on.total_img_s), on.total_img_s > b.total_img_s)}, memory ${x(ratio(b.fb_used_mib, on.fb_used_mib), on.fb_used_mib < b.fb_used_mib)}.` : pending("make act1 + make act2"); },
+    why: "Every layer has defaults that matter: time-slicing, config auto-complete, the backend's autotuner. Measure, then read the live config.",
+    next: "Next in the series: Ollama and vLLM — continuous batching for LLMs, where the “batch” changes every token.",
+    notes: "Close with the series roadmap. Everything shown is reproducible: make act1 (demo-gpu-operator), make act2 and make sweep (demo-triton)."
+  },
+];
+
+// ---------- render ----------
+function card(cls, title, html) { return `<div class="card ${cls}"><h3>${title}</h3><p>${html}</p></div>`; }
+function render() {
+  idx = Math.max(0, Math.min(STEPS.length - 1, idx));
+  const s = STEPS[idx];
+  document.getElementById("act").textContent = s.act;
+  document.getElementById("stepno").textContent = `Step ${idx + 1} of ${STEPS.length}`;
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("lede").textContent = s.lede;
+  document.getElementById("stage").innerHTML = s.scene();
+  const obs = typeof s.observed === "function" ? s.observed() : s.observed;
+  document.getElementById("cards").innerHTML =
+    card("expected", "What we expect", s.expected) + card(/collapsed|wasn't/.test(s.title) ? "observed surprise" : "observed", "What happened", obs) +
+    card("why", "Why", s.why) + card("next", "Next step", s.next);
+  document.getElementById("notes").innerHTML = `<b>Presenter notes · </b>${s.notes || ""}`;
+  document.getElementById("chips").innerHTML = Object.keys(D.gpus || {}).map(t =>
+    `<span class="chip target ${t === target ? "on" : ""}" data-t="${t}">${D.gpus[t].name} · ${t}</span>`).join("");
+  document.querySelectorAll(".chip.target").forEach(c => c.onclick = () => { target = c.dataset.t; render(); });
+  document.getElementById("dots").innerHTML = STEPS.map((_, i) => `<button class="dot ${i < idx ? "done" : i === idx ? "current" : ""}" data-i="${i}" title="${STEPS[i].title}"></button>`).join("");
+  document.querySelectorAll(".dot").forEach(d => d.onclick = () => { idx = +d.dataset.i; render(); });
+  document.getElementById("stamp").textContent = D.generated ? `data ${D.generated}` : "no data.js — run build-data.py";
+  history.replaceState(null, "", `#s=${idx}&t=${target}`);
+}
+document.getElementById("prev").onclick = () => { idx--; render(); };
+document.getElementById("next").onclick = () => { idx++; render(); };
+document.addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { idx++; render(); e.preventDefault(); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { idx--; render(); }
+  else if (e.key.toLowerCase() === "n") document.getElementById("notes").classList.toggle("show");
+  else if (e.key.toLowerCase() === "t") { const ks = Object.keys(D.gpus); target = ks[(ks.indexOf(target) + 1) % ks.length]; render(); }
+});
+render();
+const txt = v => Ask.plain(typeof v === "function" ? v() : v);
+Ask.init({
+  deck: "AI inference live walkthrough: four clients share one GPU (Act 1, time-sliced Triton servers) vs one Triton server with dynamic batching (Act 2)",
+  slides: () => STEPS.map((s, i) => ({ id: "s" + i, title: s.title,
+    text: [`Step ${i + 1} (${s.act}).`, s.lede, "What we expect: " + txt(s.expected), "What happened: " + txt(s.observed), "Why: " + txt(s.why),
+           "Next step: " + txt(s.next), s.notes && "Presenter notes: " + txt(s.notes)].filter(Boolean).join("\n") })),
+  faq: window.FAQ || [],
+  data: window.DATA,
+  go: id => { const i = +String(id).replace(/^s/, ""); if (i >= 0 && i < STEPS.length) { idx = i; render(); } },
+  current: () => ({ id: "s" + idx, title: STEPS[idx].title }),
+  link: id => /^[a-z]+$/.test(id) ? `../inference-concepts/index.html#c=${id}` : null,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+/* "Ask" panel shared by the decks. Uses the deck's CSS variables (SUSE core palette). */
+.ask-fab { position: fixed; right: 24px; bottom: 64px; z-index: 50; font-family: var(--font); font-size: 14px; font-weight: 600;
+  background: var(--jungle); color: var(--pine); border: 0; border-radius: 999px; padding: 9px 16px; cursor: pointer; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.ask-fab:hover { background: var(--mint); }
+.ask { position: fixed; right: 24px; bottom: 64px; z-index: 60; width: min(640px, calc(100vw - 48px)); max-height: min(78vh, 900px);
+  display: none; flex-direction: column; background: var(--pine); border: 1px solid var(--pine-3); border-radius: 14px; box-shadow: 0 16px 60px rgba(0,0,0,.55); }
+.ask.show { display: flex; }
+.ask-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--pine-3); }
+.ask-head b { color: var(--white); font-weight: 600; }
+.ask-mode { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--pine-3); color: var(--muted); }
+.ask-mode.live { color: var(--pine); background: var(--jungle); border-color: var(--jungle); }
+.ask-head label[hidden] { display: none; }
+.ask-head label { font-size: 12px; color: var(--muted); display: flex; gap: 4px; align-items: center; cursor: pointer; }
+.ask-head .sp { margin-left: auto; }
+.ask-x { background: transparent; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; }
+.ask-x:hover { color: var(--white); }
+.ask-form { display: flex; gap: 8px; padding: 12px 14px; }
+.ask-form textarea { flex: 1; resize: none; font-family: var(--font); font-size: 16px; line-height: 1.35; color: var(--white); background: var(--pine-2);
+  border: 1px solid var(--pine-3); border-radius: 10px; padding: 8px 12px; min-height: 42px; max-height: 160px; }
+.ask-form textarea:focus { outline: none; border-color: var(--jungle); }
+.ask-form button { font-family: var(--font); font-size: 14px; font-weight: 600; background: var(--jungle); color: var(--pine); border: 0; border-radius: 10px; padding: 0 16px; cursor: pointer; }
+.ask-form button:disabled { opacity: .5; cursor: default; }
+.ask-out { overflow: auto; padding: 0 14px 14px; display: grid; gap: 10px; }
+.ask-turn { display: grid; gap: 6px; }
+.ask-q { font-size: 14px; color: var(--mint); font-weight: 600; }
+.ask-a { background: var(--pine-2); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.5; border-left: 4px solid var(--jungle); }
+.ask-a.faq { border-left-color: var(--blue-t, #81aefc); }
+.ask-a.err { border-left-color: var(--persimmon); color: var(--pers-t, #ffb184); }
+.ask-a p { margin: 0 0 8px; } .ask-a p:last-child { margin-bottom: 0; }
+.ask-a ul, .ask-a ol { margin: 0 0 8px; padding-left: 20px; } .ask-a li { margin: 2px 0; }
+.ask-a h4 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--jungle); }
+.ask-a table { border-collapse: collapse; font-size: 13.5px; margin: 4px 0 8px; }
+.ask-a th, .ask-a td { padding: 3px 8px; border-bottom: 1px solid var(--pine-3); text-align: left; vertical-align: top; }
+.ask-a th { color: var(--muted); font-weight: 400; }
+.ask-a pre { background: var(--pine); border-radius: 8px; padding: 8px 10px; overflow: auto; font-size: 12.5px; margin: 4px 0 8px; }
+.ask-a pre code { color: var(--fog); }
+.ask-chip { font-family: var(--mono); font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--pine-3); color: var(--mint); background: transparent; cursor: pointer; }
+.ask-chip:hover { border-color: var(--jungle); color: var(--white); }
+.ask-a .ask-chip { margin: 0 2px; padding: 1px 8px; }
+.ask-src { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.ask-rel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.ask-faqq { background: transparent; border: 1px dashed var(--pine-3); color: var(--fog); border-radius: 8px; padding: 3px 8px; font-family: var(--font); font-size: 12px; cursor: pointer; text-align: left; }
+.ask-faqq:hover { border-color: var(--blue-t, #81aefc); color: var(--white); }
+.ask-dots::after { content: "…"; animation: askblink 1s steps(3) infinite; }
+@keyframes askblink { 0% { opacity: .2 } 50% { opacity: 1 } 100% { opacity: .2 } }
+.ask-tip { font-size: 12px; color: var(--muted); padding: 0 14px 12px; }

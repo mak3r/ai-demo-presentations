@@ -1,0 +1,2 @@
+# Only needed for live answers from Claude. The OpenAI-compatible path (Ollama, vLLM, ...) uses the standard library.
+anthropic
